@@ -1,0 +1,17 @@
+{
+  "description": "Tab-bar button: open the focused folder in VS Code (Remote-SSH for remote spaces)",
+  "was": "open-in-vscode",
+  "programs": [
+    "code"
+  ],
+  "order": 50,
+  "icons": [
+    "code.svg"
+  ],
+  "button": {
+    "id": "vscode",
+    "label": "VS Code",
+    "icon": "code.svg",
+    "switch": true
+  }
+}

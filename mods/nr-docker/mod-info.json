@@ -1,0 +1,17 @@
+{
+  "description": "Side panel with the docker and podman containers of the space's machine",
+  "was": "my-docker",
+  "programs": [
+    "docker|podman"
+  ],
+  "order": 40,
+  "icons": [
+    "docker.svg"
+  ],
+  "panel": {
+    "id": "docker",
+    "label": "Docker",
+    "icon": "docker.svg",
+    "when": null
+  }
+}

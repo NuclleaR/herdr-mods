@@ -1,0 +1,16 @@
+{
+  "description": "Tab-bar sliders button: switch the nr- buttons per space",
+  "was": "my-panels",
+  "lib": [
+    "switches.js"
+  ],
+  "order": 99,
+  "icons": [
+    "sliders.svg"
+  ],
+  "button": {
+    "id": "panel-switches",
+    "icon": "sliders.svg",
+    "switch": false
+  }
+}

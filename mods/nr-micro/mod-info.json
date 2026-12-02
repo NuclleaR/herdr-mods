@@ -1,0 +1,12 @@
+{
+  "description": "Ctrl+click a file path in a terminal: it opens in micro, in a split below",
+  "was": "open-in-micro",
+  "lib": [
+    "micro.js"
+  ],
+  "programs": [
+    "micro"
+  ],
+  "link_handler": true,
+  "order": 90
+}

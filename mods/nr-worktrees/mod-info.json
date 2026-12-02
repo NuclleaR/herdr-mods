@@ -1,0 +1,17 @@
+{
+  "description": "Side panel with the git worktrees of the focused repo",
+  "was": "my-worktrees",
+  "programs": [
+    "git"
+  ],
+  "order": 20,
+  "icons": [
+    "worktree.svg"
+  ],
+  "panel": {
+    "id": "worktrees",
+    "label": "Worktrees",
+    "icon": "worktree.svg",
+    "when": "git"
+  }
+}

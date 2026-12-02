@@ -1,0 +1,92 @@
+# herdr-mods
+
+Mods for the [Herdr](https://herdr.dev) desktop app, installed one by one with
+the `hm` CLI.
+
+```bash
+curl -fsSL https://github.com/NuclleaR/herdr-mods/releases/latest/download/install.sh | bash
+hm add quick-open micro
+```
+
+Or both at once: `… | bash -s -- quick-open micro`. Linux and macOS only. Needs
+`curl`, `jq`, `tar` and `herdr-app`; `hm` goes to `~/.local/bin`.
+
+## Mods
+
+| mod | what it does | needs |
+|---|---|---|
+| `micro` | Ctrl+click a file path in a terminal: it opens in micro, in a split below | `micro` |
+| `quick-open` | Alt+F: VS Code-style Go to file popup with a preview; Enter opens micro, Ctrl+Enter VS Code | `rg`, `micro` |
+| `files-edit` | An Edit button in the Files panel preview: opens the file in micro | `micro` |
+| `changes` | Herdr's Changes panel plus, on hover, stage `+`, unstage `−` and discard `↺` (confirmed in the row); `?` marks untracked files; Commit takes what is staged and every tracked change, never untracked files; an Edit button over the diff opens the file in micro in a new tab | `git`, `micro` |
+| `vscode` | Tab-bar button: open the focused folder in VS Code (Remote-SSH for remote spaces) | `code` |
+| `prs` | Side panel with your open GitLab MRs / GitHub PRs; Ctrl+click links open in the browser `nr-links.json` picks | `glab` or `gh` |
+| `worktrees` | Side panel with the git worktrees of the focused repo | `git` |
+| `just` | Side panel with the just recipes of the focused folder | `just` |
+| `docker` | Side panel with docker and podman containers | `docker` or `podman` |
+| `panels` | Tab-bar sliders button: switch the nr- buttons per space | |
+
+## Commands
+
+```
+hm list               the mods, ● installed
+hm add <mod>… | all   install (also brings installed ones to the latest release)
+hm rm <mod>…          remove
+hm update             newer release: reinstall what is installed, and hm itself
+hm rebuild            rebuild the files: nr-tabs, nr-files, nr-layout
+hm apply              show them: switch the Herdr window to nr-layout
+hm dev <clone>        use a local clone of this repo: symlinks, no downloads
+```
+
+The side panels, the tab-bar buttons, `files-edit` and the link handlers live in
+clones of Herdr's own `tabs`, `files` and `main` layout: `hm` builds them as
+`nr-tabs`, `nr-files` and `nr-layout` from what the installed Herdr ships, with
+only the installed mods in them. `changes` is a fork of Herdr's Changes panel
+kept in this repo; `nr-layout` shows it in place of the shipped one, and a
+Herdr update does not change it. `hm rebuild` writes these files; `hm apply`
+only switches the window to `nr-layout` and builds nothing. Run `hm apply` when
+the window shows another layout, e.g. after the first `hm add` (it says so).
+`hm add`, `rm`, `update` and `dev` rebuild by themselves. After a Herdr update run
+`hm rebuild` (the tab bar says so when Herdr's files changed); if a patch no
+longer applies, the previous build stays.
+
+`prs` reads `~/.config/herdr-app/nr-links.json`, created from
+`mods/nr-prs/links.example.json` on install and never overwritten: which hosts
+open in which browser.
+
+## Layout of this repo
+
+```
+mods/<name>/          one mod: its files and mod-info.json
+lib/                  files several mods share, copied into each (Herdr refuses
+                      imports from outside a mod's folder)
+patches/tabs/         what hm adds to the nr-tabs clone
+cli/hm                the CLI
+install.sh            the bootstrap
+scripts/package.sh    builds the release assets
+```
+
+`mod-info.json`: `description`, `was` (the old `my-` name, whose key binding it
+takes over), `lib`, `programs` (`a|b` for either), `keys` (merged into
+`keys.json`; a key already used for something else is left alone), `panel`
+(`id`, `label`, `github_label`, `icon`, `when`: `repo`/`git`/`just`/null),
+`button` (`id`, `label` or icon only, `icon`, `switch`), `link_handler`,
+`order` (tab bar and link handlers), `icons` (served from `nr-tabs`: Herdr does
+not draw SVGs through a symlinked folder), `config` (a per-machine file made
+from an example), `patch` (`files`: no folder of its own), `replaces` (the
+shipped mod whose block in `nr-layout` this one takes).
+
+## Developing
+
+```bash
+hm dev ~/dev/herdr-mods     # symlinks the mods, links ~/.local/bin/hm to cli/hm
+```
+
+A change to a mod reaches Herdr after a layout switch and back, or a restart.
+A change to `patches/` or a `mod-info.json` needs `hm rebuild`.
+
+## Releasing
+
+Push a `v*` tag. The release workflow runs `scripts/package.sh`, which makes one
+`<mod>.tar.gz` per mod, `patches.tar.gz`, and `index.json` with every
+`mod-info.json` and asset checksum; `hm` checks each download against it.

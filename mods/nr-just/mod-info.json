@@ -1,0 +1,17 @@
+{
+  "description": "Side panel with the just recipes of the focused folder",
+  "was": "my-just",
+  "programs": [
+    "just"
+  ],
+  "order": 30,
+  "icons": [
+    "just.svg"
+  ],
+  "panel": {
+    "id": "just",
+    "label": "Just",
+    "icon": "just.svg",
+    "when": "just"
+  }
+}

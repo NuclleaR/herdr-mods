@@ -1,0 +1,14 @@
+# Written into each mod folder by the Herdr app
+gpui-kit.d.ts
+herdr.d.ts
+jsconfig.json
+
+# Copied from lib/ by `hm dev`: Herdr refuses an import from outside a mod's folder
+mods/nr-micro/micro.js
+mods/nr-quick-open/micro.js
+mods/nr-files-edit/micro.js
+mods/nr-changes/micro.js
+mods/nr-panels/switches.js
+
+# scripts/package.sh output
+dist/

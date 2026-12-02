@@ -1,0 +1,16 @@
+{
+  "description": "Alt+F: VS Code-style Go to file popup with a preview; Enter opens micro, Ctrl+Enter VS Code",
+  "was": "my-quick-open",
+  "lib": [
+    "micro.js"
+  ],
+  "programs": [
+    "rg",
+    "micro"
+  ],
+  "keys": {
+    "global": {
+      "alt-f": "mod.open:nr-quick-open"
+    }
+  }
+}

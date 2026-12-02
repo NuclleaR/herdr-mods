@@ -1,0 +1,91 @@
+# herdr-mods — design
+
+Status: **approved 2026-12-01, implemented**. How to use it: README.md.
+
+## Goal
+
+Install Herdr mods one by one, by name, without cloning a repo:
+
+```bash
+curl -fsSL https://github.com/NuclleaR/herdr-mods/releases/latest/download/install.sh | bash
+hm add quick-open
+```
+
+Not published on herdr.dev (no `herdr-mod` topic).
+
+## Decisions
+
+- Repo `NuclleaR/herdr-mods`, public, at `~/dev/herdr-mods`.
+- Prefix `nr-` for every mod, the built clones, the layout, the links file and
+  the `shared()` keys (`nr.repo`, `nr.git`, `nr.just`, `nr.panels`, `nr.switches`).
+- CLI named `hm` (short to type).
+- Linux and macOS only, no Windows. `hm` keeps to bash 3.2 (macOS's
+  `/bin/bash`: no `mapfile`) and BSD `sed`; the mods use `sh` and `/` paths.
+- Distribution: GitHub Releases — one `.tar.gz` per mod, `patches.tar.gz`
+  (`patches/` + `lib/`), `index.json`, `install.sh`, `hm`; built by GitHub
+  Actions on a `v*` tag. First tag `v0.1.0`.
+- dotenv installs all nine mods on its machines.
+- A Herdr update may break the `nr-tabs` / `nr-files` patches: the rebuild then
+  keeps the previous build and says so. Accepted.
+
+## Mods
+
+| name | was |
+|---|---|
+| `nr-micro` | `open-in-micro` |
+| `nr-quick-open` | `my-quick-open` |
+| `nr-files-edit` | `my-files` patch |
+| `nr-changes` | new: fork of Herdr's Changes with stage, unstage, discard, Edit |
+| `nr-vscode` | `open-in-vscode` |
+| `nr-prs` | `my-prs` |
+| `nr-worktrees` | `my-worktrees` |
+| `nr-just` | `my-just` |
+| `nr-docker` | `my-docker` |
+| `nr-panels` | `my-panels` |
+
+Built by `hm`, not installable by name: `nr-tabs` (when a mod has a `panel` or
+`button`), `nr-files` (with `nr-files-edit`), `nr-layout` (when any of those, a
+link handler or a `replaces` mod is installed, or it exists already).
+
+`nr-changes` is a fork, not a build: Herdr's `changes/main.js` copied into the
+repo once and changed there. `replaces: "changes"` makes `nr-layout` show it in
+the shipped Changes block. Herdr's later changes to its panel are not picked up;
+porting them is manual. Chosen over a patch because stage/unstage/discard and
+the commit change touch the status parsing, the row and the commit, too many
+anchors for a patch to survive Herdr updates.
+
+## The modular tab bar
+
+The old `my-tabs` patch named every button. Now `hm` generates, from the
+installed mods' `mod-info.json`:
+
+- the button lines spliced after Herdr's Changes button;
+- the start of `render`: only the detectors the panels need (`repo`, `git`,
+  `just`), and hiding a panel whose detector says "not here";
+- `buttons.js`: `PANELS` and `SWITCHES`. `nr-tabs` shares `SWITCHES` as
+  `nr.switches`, so `nr-panels` shows exactly the installed switches.
+
+Icons of all installed mods are copied into `nr-tabs`: Herdr does not draw SVGs
+through a symlinked mod folder (`hm dev`).
+
+## State
+
+`~/.config/herdr-app/nr-mods.json`: `source` (`release` or `dev` + `path`),
+`tag`, `installed`, and the keys `hm` bound per mod, so `rm` unbinds only those,
+and only while they still hold the same action.
+
+## Migration from the `my-` setup
+
+- `my-links.json` is copied to `nr-links.json` when that is missing.
+- `nr.panels` falls back to `my.panels` until the first change: no switch is lost.
+- A key bound to `mod.open:<was>` is taken over (`alt-f` → `nr-quick-open`).
+- The old `my-*` mods and `my-layout` stay until removed by hand: `hm` touches
+  only `nr-*`.
+
+## Changes from the draft
+
+- CLI `hm` instead of `herdr-mods`; `rm` instead of `remove`; `add all`.
+- No `requires`: no mod needs another (each has its own copy of `lib/` files).
+- A key already used for something else is warned about and skipped, not asked.
+- `button` covers the sliders button too (`label` absent = icon only, `switch`
+  false = not in the Panels popup).
