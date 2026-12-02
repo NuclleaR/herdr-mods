@@ -1,7 +1,8 @@
 // The git repo the focused terminal's folder belongs to, for nr-worktrees. The tabs
 // mod asks on every render and hands the answer over as shared "nr.git":
 // { common: the repo's git common dir, on: its machine, forge: what repoSpace found }.
-import { checking, exec, setShared } from "herdr";
+import { checking, setShared } from "herdr";
+import { execTool as exec } from "./exec-tool.js";
 import { location } from "./repo-space.js";
 
 const answers = new Map();

@@ -1,6 +1,9 @@
 {
   "description": "Tab-bar button: open the focused folder in VS Code (Remote-SSH for remote spaces)",
   "was": "open-in-vscode",
+  "lib": [
+    "exec-tool.js"
+  ],
   "programs": [
     "code"
   ],

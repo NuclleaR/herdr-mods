@@ -4,9 +4,10 @@
 // `git worktree add -b <branch> <path> HEAD`, a new branch from HEAD without the
 // MR's commits. Checkouts do go where it puts them, so they nest under the repo.
 import { exec, panes, run, spaces } from "herdr";
+import { execTool } from "./exec-tool.js";
 
 async function git(cwd, on, args) {
-  const r = await exec("git", args, { cwd, on });
+  const r = await execTool("git", args, { cwd, on });
   return { ok: r.code === 0, out: r.stdout.trim(), err: r.stderr.trim() };
 }
 

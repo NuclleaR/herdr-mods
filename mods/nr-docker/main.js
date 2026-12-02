@@ -4,7 +4,8 @@
 // remove. Both CLIs take the same ps format and commands; a missing one is skipped.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { checking, exec, focused, spaces, theme } from "herdr";
+import { checking, focused, spaces, theme } from "herdr";
+import { execTool } from "./exec-tool.js";
 
 // One JSON object per line. Built field by field rather than `{{json .}}`, which
 // hands the labels over as one comma-joined string.
@@ -71,7 +72,7 @@ function parseContainers(engine, stdout) {
 async function fetchEngine(engine, on) {
   let result;
   try {
-    result = await exec(engine, ["ps", "--all", "--no-trunc", "--format", PS_FORMAT], { on });
+    result = await execTool(engine, ["ps", "--all", "--no-trunc", "--format", PS_FORMAT], { on });
   } catch {
     return { missing: true };
   }
@@ -137,7 +138,7 @@ export default class MyDocker extends View {
     cx.spawn(async (cx) => {
       let error = null;
       try {
-        const result = await exec(container.engine, ACTIONS[action](container.id), { on, timeout: ACTION_TIMEOUT });
+        const result = await execTool(container.engine, ACTIONS[action](container.id), { on, timeout: ACTION_TIMEOUT });
         if (result.code !== 0) error = result.stderr.trim() || `${container.engine} ${action} exited with ${result.code}`;
       } catch (e) {
         error = `${e}`;

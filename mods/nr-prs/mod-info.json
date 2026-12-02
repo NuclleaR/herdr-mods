@@ -1,6 +1,9 @@
 {
   "description": "Side panel with your open GitLab MRs / GitHub PRs; Ctrl+click links open in the browser nr-links.json picks",
   "was": "my-prs",
+  "lib": [
+    "exec-tool.js"
+  ],
   "programs": [
     "glab|gh"
   ],

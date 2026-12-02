@@ -1,6 +1,9 @@
 {
   "description": "Side panel with the docker and podman containers of the space's machine",
   "was": "my-docker",
+  "lib": [
+    "exec-tool.js"
+  ],
   "programs": [
     "docker|podman"
   ],

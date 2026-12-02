@@ -9,6 +9,7 @@ mods/nr-quick-open/micro.js
 mods/nr-files-edit/micro.js
 mods/nr-changes/micro.js
 mods/nr-panels/switches.js
+mods/*/exec-tool.js
 
 # scripts/package.sh output
 dist/

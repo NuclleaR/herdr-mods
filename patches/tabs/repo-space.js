@@ -1,6 +1,7 @@
 // Which GitLab or GitHub repo the focused terminal's folder belongs to. The tabs
 // mod asks on every render and hands the answer to nr-prs as shared "nr.repo".
-import { checking, exec, focused, panes, setShared, spaces } from "herdr";
+import { checking, focused, panes, setShared, spaces } from "herdr";
+import { execTool as exec } from "./exec-tool.js";
 
 const answers = new Map();
 let published;

@@ -3,7 +3,8 @@
 // Hosts and logins come from glab's and gh's own config, never from this repo.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { checking, exec, focused, notify, panes, shared, spaces, theme } from "herdr";
+import { checking, focused, notify, panes, shared, spaces, theme } from "herdr";
+import { execTool } from "./exec-tool.js";
 import { openBranch } from "./worktree.js";
 // The same host rules as Ctrl+click in a terminal (nr-links.json).
 import { openUrl } from "./open-link.js";
@@ -19,17 +20,8 @@ function focusedPlace() {
   return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
 }
 
-// mise activates in interactive shells only, and Herdr's PATH comes from the login
-// shell, so a tool installed through mise has to be asked of mise.
-async function runTool(tool, args) {
-  try {
-    return await exec(tool, args);
-  } catch {
-    const found = await exec("mise", ["which", tool]);
-    if (found.code !== 0) throw new Error(`${tool} is not installed`);
-    return exec(found.stdout.trim(), args);
-  }
-}
+// glab and gh run here, with this machine's logins: the PATH a terminal has.
+const runTool = (tool, args) => execTool(tool, args);
 
 // GitHub only gives a label's background, so pick the text color for it.
 function textOn(hex) {

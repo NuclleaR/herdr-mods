@@ -1,6 +1,9 @@
 {
   "description": "Side panel with the git worktrees of the focused repo",
   "was": "my-worktrees",
+  "lib": [
+    "exec-tool.js"
+  ],
   "programs": [
     "git"
   ],

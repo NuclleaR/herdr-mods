@@ -5,6 +5,7 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { checking, exec, focused, home, notify, panes, run, shared, spaces, theme } from "herdr";
+import { execTool } from "./exec-tool.js";
 import {
   countChanges, currentWorktree, defaultBase, deleteDecision, mergeState, parseWorktrees, strayCommits,
 } from "./git.js";
@@ -23,7 +24,7 @@ function focusedCwd() {
 
 function gitAt(cwd, on) {
   return async (args) => {
-    const r = await exec("git", args, { cwd, on });
+    const r = await execTool("git", args, { cwd, on });
     return { ok: r.code === 0, out: r.stdout.trim(), err: r.stderr.trim() };
   };
 }
@@ -34,23 +35,14 @@ async function must(git, args) {
   return r.out;
 }
 
-// A copy of nr-prs' runTool. mise activates in interactive shells only, and Herdr's
-// PATH comes from the login shell, so a tool installed through mise has to be asked of mise.
-async function runTool(tool, args) {
-  try {
-    return await exec(tool, args);
-  } catch {
-    const found = await exec("mise", ["which", tool]);
-    if (found.code !== 0) throw new Error(`${tool} is not installed`);
-    return exec(found.stdout.trim(), args);
-  }
-}
+// glab and gh run here, with this machine's logins: the PATH a terminal has.
+const runTool = (tool, args) => execTool(tool, args);
 
 // Fresh origin/main for the git merge check. Runs every refresh, so it must never
 // prompt: BatchMode makes ssh fail instead of asking for a passphrase or a host key.
 async function fetchBase(common, on, base) {
   try {
-    await exec("git", ["-c", "core.sshCommand=ssh -o BatchMode=yes", "fetch", "--quiet", "origin", base.slice("origin/".length)],
+    await execTool("git", ["-c", "core.sshCommand=ssh -o BatchMode=yes", "fetch", "--quiet", "origin", base.slice("origin/".length)],
       { cwd: common, on, timeout: FETCH_TIMEOUT });
   } catch {}
 }

@@ -5,8 +5,10 @@
 // (`git commit -a`), which leaves untracked files alone until they are staged.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list } from "gpui-base";
-import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window, checking, notify } from "herdr";
+import { spaces, panes, focused, readTextFile, watchFolder, theme, settings, window, checking, notify } from "herdr";
 import { openInMicro } from "./micro.js";
+// git from the PATH a terminal has (mise, ~/.local/bin), not only the plain one
+import { execTool as exec } from "./exec-tool.js";
 
 // The panels share data in one VM, but their host tasks belong to separate copies.
 const scans = globalThis[Symbol.for("herdr.repoStatus.v2")] ??= new Map();

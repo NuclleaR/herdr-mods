@@ -2,19 +2,14 @@
 // the nr-tabs mod shares as "nr.just". A click runs one in a new terminal below.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState } from "gpui-base";
-import { exec, run, shared, theme } from "herdr";
+import { run, shared, theme } from "herdr";
+import { execTool } from "./exec-tool.js";
 
 // terminal.open runs its argv directly: without an interactive shell mise is not
 // active, and the pane would close with the recipe. So the recipe runs inside one,
 // and that shell stays for what comes after. The trap keeps this wrapper alive
 // through Ctrl-C; the child shell gets the default back.
 const RUN_IN_SHELL = 'trap : INT; "${SHELL:-sh}" -ic "$1"; exec "${SHELL:-sh}" -i';
-
-// exec gets no interactive shell either, so it has to look for a just from mise.
-const FIND_JUST = `PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
-command -v just >/dev/null && exec just "$@"
-command -v mise >/dev/null && exec mise exec -- just "$@"
-exit 127`;
 
 const PARAM_PREFIX = { star: "*", plus: "+", singular: "" };
 
@@ -66,11 +61,10 @@ function groupRecipes(recipes) {
 async function fetchRecipes({ root, on }) {
   let result;
   try {
-    result = await exec("sh", ["-c", FIND_JUST, "sh", "--dump", "--dump-format", "json"], { cwd: root, on });
+    result = await execTool("just", ["--dump", "--dump-format", "json"], { cwd: root, on });
   } catch (error) {
-    return { error: `${error}` };
+    return { error: error.message ?? `${error}` };
   }
-  if (result.code === 127) return { groups: [], error: "just не встановлено" };
   if (result.code !== 0) return { error: result.stderr.trim() || `just exited with ${result.code}` };
   try {
     return { groups: groupRecipes(JSON.parse(result.stdout).recipes), error: null };

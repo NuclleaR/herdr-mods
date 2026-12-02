@@ -5,8 +5,9 @@
 // ↑/↓ pick, Enter opens in micro (split below), Ctrl+Enter in VS Code, Esc closes.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Editor, EditorState, TextView } from "gpui-base";
-import { checking, closeOverlay, exec, focused, notify, panes, props, readTextFile, settings, spaces, theme } from "herdr";
+import { checking, closeOverlay, focused, notify, panes, props, readTextFile, settings, spaces, theme } from "herdr";
 import { openInMicro } from "./micro.js";
+import { execTool } from "./exec-tool.js";
 
 const ROW = 30;
 const BODY = 540; // px of list and preview under the search field
@@ -96,9 +97,9 @@ export default class QuickOpen extends View {
     }
     cx.spawn(async (cx) => {
       try {
-        const top = await exec("git", ["rev-parse", "--show-toplevel"], { cwd, on }).catch(() => null);
+        const top = await execTool("git", ["rev-parse", "--show-toplevel"], { cwd, on }).catch(() => null);
         this.root = top?.code === 0 ? top.stdout.trim() : cwd;
-        const r = await exec("rg", ["--files"], { cwd: this.root, on });
+        const r = await execTool("rg", ["--files"], { cwd: this.root, on });
         if (r.code !== 0 && !r.stdout) throw new Error(r.stderr.trim() || `rg exited with ${r.code}`);
         this.files = r.stdout.split("\n").filter(Boolean).sort((a, b) => a.length - b.length || a.localeCompare(b));
         this.filter();
@@ -134,7 +135,7 @@ export default class QuickOpen extends View {
       return;
     }
     const args = on ? ["--remote", `ssh-remote+${on}`, root, `${root}/${path}`] : [root, `${root}/${path}`];
-    exec("code", args)
+    execTool("code", args)
       .then((r) => { if (r.code !== 0) notify({ title: "VS Code could not open the file", body: r.stderr.trim() || path, level: "error" }); })
       .catch((error) => notify({ title: "Could not start VS Code", body: `${error}`, level: "error" }));
   }

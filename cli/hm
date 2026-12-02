@@ -348,7 +348,7 @@ build_tabs() {
     mv "$out/mod.json.new" "$out/mod.json"
 
     # After the path rewrite: clone-check.js has to keep naming the shipped files
-    cp "$patches"/*.js "$(src)/lib/switches.js" "$out/"
+    cp "$patches"/*.js "$(src)/lib/switches.js" "$(src)/lib/exec-tool.js" "$out/"
     gen_module <<< "$mods" > "$out/buttons.js"
     # Herdr does not draw an SVG through a symlinked mod folder, so the icons of
     # every installed mod are served from this built one

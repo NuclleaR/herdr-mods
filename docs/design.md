@@ -19,6 +19,10 @@ Not published on herdr.dev (no `herdr-mod` topic).
 - Prefix `nr-` for every mod, the built clones, the layout, the links file and
   the `shared()` keys (`nr.repo`, `nr.git`, `nr.just`, `nr.panels`, `nr.switches`).
 - CLI named `hm` (short to type).
+- Tools run with the PATH a terminal has, not Herdr's plain one: many live in
+  mise, `~/.cargo/bin` or `~/.local/bin`. `lib/exec-tool.js` runs a tool
+  directly first, then through the user's login shell, then `mise exec`. Every
+  mod and tabs patch that runs a tool goes through it; only `sh` runs directly.
 - Linux and macOS only, no Windows. `hm` keeps to bash 3.2 (macOS's
   `/bin/bash`: no `mapfile`) and BSD `sed`; the mods use `sh` and `/` paths.
 - Distribution: GitHub Releases — one `.tar.gz` per mod, `patches.tar.gz`

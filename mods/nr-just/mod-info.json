@@ -1,6 +1,9 @@
 {
   "description": "Side panel with the just recipes of the focused folder",
   "was": "my-just",
+  "lib": [
+    "exec-tool.js"
+  ],
   "programs": [
     "just"
   ],

@@ -1,7 +1,8 @@
 // Opens the focused terminal's folder in VS Code, then closes itself.
 // Started with `mod.open:nr-vscode` (its tab-bar button); it has no UI of its own.
 import { View, div } from "gpui-kit";
-import { closeOverlay, exec, focused, notify, props, spaces } from "herdr";
+import { closeOverlay, focused, notify, props, spaces } from "herdr";
+import { execTool } from "./exec-tool.js";
 
 function fail(title, body) {
   notify({ title, body, level: "error" });
@@ -23,7 +24,7 @@ async function openFocusedFolder() {
     : [folder];
 
   try {
-    const result = await exec("code", args);
+    const result = await execTool("code", args);
     if (result.code !== 0) {
       fail("VS Code could not open the folder", result.stderr.trim() || folder);
     }
