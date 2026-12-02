@@ -4,7 +4,8 @@
   "lib": [
     "exec-tool.js",
     "open-link.js",
-    "link-rules.js"
+    "link-rules.js",
+    "worktree.js"
   ],
   "programs": [
     "glab|gh"

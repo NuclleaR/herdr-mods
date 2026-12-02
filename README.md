@@ -17,6 +17,7 @@ Or both at once: `… | bash -s -- quick-open micro`. Linux and macOS only. Need
 |---|---|---|
 | `micro` | Ctrl+click a file path in a terminal: it opens in micro, in a split below | `micro` |
 | `quick-open` | Alt+F: VS Code-style Go to file popup with a preview; Enter opens micro, Ctrl+Enter VS Code | `rg`, `micro` |
+| `branches` | Alt+S or "Switch branch" in the command palette: fuzzy-find a local or origin branch; Enter goes to the space of its worktree, or makes a new worktree and space | `git` |
 | `files-edit` | An Edit button in the Files panel preview: opens the file in micro | `micro` |
 | `changes` | Herdr's Changes panel plus, on hover, stage `+`, unstage `−` and discard `↺` (confirmed in the row); `?` marks untracked files; Commit takes what is staged and every tracked change, never untracked files; an Edit button over the diff opens the file in micro in a new tab | `git`, `micro` |
 | `vscode` | Tab-bar button: open the focused folder in VS Code (Remote-SSH for remote spaces) | `code` |
@@ -24,7 +25,7 @@ Or both at once: `… | bash -s -- quick-open micro`. Linux and macOS only. Need
 | `prs` | Side panel with your open GitLab MRs / GitHub PRs; ↗ opens one in the browser `nr-links.json` picks | `glab` or `gh` |
 | `worktrees` | Side panel with the git worktrees of the focused repo | `git` |
 | `just` | Side panel with the just recipes of the focused folder | `just` |
-| `docker` | Side panel with docker and podman containers | `docker` or `podman` |
+| `docker` | Side panel with docker and podman containers (titled after the engines found); logs opens `logs -f --tail 200` in a new tab, Ctrl+C closes it | `docker` or `podman` |
 | `panels` | Tab-bar sliders button: switch the nr- buttons per space | |
 
 ## Commands

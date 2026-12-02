@@ -1,11 +1,11 @@
 // Right-side panel: every docker and podman container on the machine of the focused
-// terminal, grouped by engine and compose project, with restart, stop and remove.
-// Starting is left to the project's own scripts, so a stopped container only offers
-// remove. Both CLIs take the same ps format and commands; a missing one is skipped.
+// terminal, grouped by engine and compose project, with logs (in a new tab),
+// restart, stop and remove. Starting is left to the project's own scripts, so a
+// stopped container only offers logs and remove. Both CLIs take the same ps format and commands; a missing one is skipped.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { checking, focused, spaces, theme } from "herdr";
-import { execTool } from "./exec-tool.js";
+import { checking, focused, notify, run, spaces, theme } from "herdr";
+import { execTool, toolArgv } from "./exec-tool.js";
 
 // One JSON object per line. Built field by field rather than `{{json .}}`, which
 // hands the labels over as one comma-joined string.
@@ -28,6 +28,23 @@ const ACTIONS = {
 
 // stop and restart wait out the container's grace period first.
 const ACTION_TIMEOUT = 120_000;
+
+// Lines of history shown before the log follows.
+const LOG_TAIL = "200";
+
+// A stopped container's log ends at once: the tab waits for Enter so it can be read.
+const HOLD = '"$@"; printf "\\n[container stopped · Enter closes]"; read _';
+
+// A new tab with the container's log; Ctrl+C closes it.
+function openLogs(container) {
+  const follow = isUp(container);
+  const argv = toolArgv(container.engine, ["logs", ...(follow ? ["-f"] : []), "--tail", LOG_TAIL, container.id]);
+  run("terminal.open", {
+    argv: follow ? argv : ["sh", "-c", HOLD, "sh", ...argv],
+    place: "tab",
+    name: `logs ${container.name}`,
+  }).catch((error) => notify({ title: `Could not open the logs of ${container.name}`, body: `${error}`, level: "error" }));
+}
 
 // The same machine the tabs mod's location() picks for the focused terminal.
 function machine() {
@@ -90,7 +107,7 @@ async function fetchContainers(on) {
   const errors = answers.filter((a) => a.error).map((a) => a.error);
   return {
     groups: answers.flatMap((a) => a.groups ?? []),
-    engines: answers.filter((a) => a.groups).length,
+    engines: ENGINES.filter((_engine, i) => answers[i].groups),
     error: errors.length ? errors.join("\n") : null,
   };
 }
@@ -100,8 +117,9 @@ const key = (container) => `${container.engine}-${container.id}`;
 export default class MyDocker extends View {
   init() {
     this.groups = [];
-    // How many engines answered: group headers name the engine when both did.
-    this.engines = 0;
+    // The engines that answered: they name the panel, and group headers name the
+    // engine when both did.
+    this.engines = [];
     this.error = null;
     this.actionError = null;
     this.loading = false;
@@ -123,7 +141,7 @@ export default class MyDocker extends View {
       // Another machine was picked meanwhile: its answer is the one to show.
       if (request !== this.request) return;
       this.groups = groups;
-      this.engines = engines ?? 0;
+      this.engines = engines ?? [];
       this.error = error;
       this.loading = false;
       cx.notify();
@@ -155,13 +173,17 @@ export default class MyDocker extends View {
     return div().id(`docker-${key(container)}-${action}`).px(6).py(2).rounded(5).border_1().border_color(t.border)
       .cursor_pointer().text_size(11).text_color(t.muted)
       .hover((s) => s.bg(t.hover).text_color(action === "remove" ? t.ansi1 : t.foreground))
-      .on_click((_e, cx) => { this.act(container, action, cx); cx.notify(); })
+      .on_click((_e, cx) => {
+        if (action === "logs") openLogs(container);
+        else this.act(container, action, cx);
+        cx.notify();
+      })
       .child(action);
   }
 
   row(container, t) {
     const busy = this.busy.get(key(container));
-    const actions = isUp(container) ? ["restart", "stop", "remove"] : ["remove"];
+    const actions = isUp(container) ? ["logs", "restart", "stop", "remove"] : ["logs", "remove"];
     return v_flex().id(`docker-${key(container)}`).flex_none().px(8).py(5).gap(3).rounded(7)
       .child(h_flex().gap(6).items_center().min_w(0)
         .child(div().size(7).flex_none().rounded(4).bg(stateColor(container.state, t)))
@@ -180,7 +202,7 @@ export default class MyDocker extends View {
     if (on !== this.on) {
       this.on = on;
       this.groups = [];
-      this.engines = 0;
+      this.engines = [];
       this.error = null;
       this.actionError = null;
       this.refresh(cx);
@@ -192,7 +214,9 @@ export default class MyDocker extends View {
       .size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background)
       .border_1().border_color(t.border).text_color(t.foreground).text_size(13)
       .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
-        .child(div().font_semibold().child("Docker"))
+        .child(div().font_semibold().child(this.engines.length
+          ? this.engines.map((e) => e[0].toUpperCase() + e.slice(1)).join(" + ")
+          : "Containers"))
         .child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted)
           .child(`${running}/${all.length} running`))
         .when(Boolean(on), (e) => e.child(div().min_w(0).truncate().text_size(11).text_color(t.dim).child(on)))
@@ -205,7 +229,7 @@ export default class MyDocker extends View {
       .child(v_flex().id("docker-list").flex_1().min_h(0).overflow_y_scrollbar().p(6)
         .children(this.groups.map(([engine, group, containers]) => v_flex().flex_none().pb(6)
           .child(div().px(8).pt(4).pb(2).text_size(11).text_color(t.muted)
-            .child(`${group || "without compose"}${this.engines > 1 ? ` · ${engine}` : ""}`))
+            .child(`${group || "without compose"}${this.engines.length > 1 ? ` · ${engine}` : ""}`))
           .children(containers.map((container) => this.row(container, t)))))
         .when(!all.length && !this.error, (e) => e.child(div().p(8).text_color(t.dim).child(this.loading ? "Loading containers…" : "No containers"))));
   }

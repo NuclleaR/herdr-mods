@@ -1,0 +1,16 @@
+{
+  "description": "Alt+S: switch branch popup; Enter goes to the branch's worktree space, or makes a new worktree and space",
+  "lib": [
+    "exec-tool.js",
+    "fuzzy.js",
+    "worktree.js"
+  ],
+  "programs": [
+    "git"
+  ],
+  "keys": {
+    "global": {
+      "alt-s": "mod.open:nr-branches"
+    }
+  }
+}

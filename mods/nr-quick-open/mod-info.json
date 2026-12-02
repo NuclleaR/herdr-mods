@@ -3,7 +3,8 @@
   "was": "my-quick-open",
   "lib": [
     "micro.js",
-    "exec-tool.js"
+    "exec-tool.js",
+    "fuzzy.js"
   ],
   "programs": [
     "rg",

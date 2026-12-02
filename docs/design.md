@@ -42,10 +42,11 @@ Not published on herdr.dev (no `herdr-mod` topic).
 | `nr-changes` | new: fork of Herdr's Changes with stage, unstage, discard, Edit |
 | `nr-vscode` | `open-in-vscode` |
 | `nr-prs` | `my-prs` (without the link handler since `nr-links`) |
+| `nr-branches` | new: Alt+S branch switcher; reuses `nr-prs`' open-branch logic (`lib/worktree.js`) and quick-open's matcher (`lib/fuzzy.js`) |
 | `nr-links` | split from `nr-prs`: Ctrl+click link handler, `nr-links.json`, Links button and palette command |
 | `nr-worktrees` | `my-worktrees` |
 | `nr-just` | `my-just` |
-| `nr-docker` | `my-docker` |
+| `nr-docker` | `my-docker`, plus podman and logs (a terminal tab runs the CLI through `toolArgv`, the same PATH lookup as `execTool`) |
 | `nr-panels` | `my-panels` |
 
 Built by `hm`, not installable by name: `nr-tabs` (when a mod has a `panel` or

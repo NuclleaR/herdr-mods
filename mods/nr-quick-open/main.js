@@ -8,6 +8,7 @@ import { v_flex, h_flex, InputState, Input, Editor, EditorState, TextView } from
 import { checking, closeOverlay, focused, notify, panes, props, readTextFile, settings, spaces, theme } from "herdr";
 import { openInMicro } from "./micro.js";
 import { execTool } from "./exec-tool.js";
+import { match } from "./fuzzy.js";
 
 const ROW = 30;
 const BODY = 540; // px of list and preview under the search field
@@ -23,44 +24,6 @@ function location() {
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
   return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
-}
-
-// Subsequence match: every query character in order. Runs of consecutive
-// characters, starts of path segments and words, and hits in the file name
-// score higher; shorter paths win ties. The best placement of the characters
-// is searched for (dynamic programming), not just the leftmost one.
-const NONE = -Infinity;
-function match(query, path) {
-  const q = query.toLowerCase(), p = path.toLowerCase(), n = p.length, m = q.length;
-  // Cheap reject first: most paths do not contain the query at all
-  for (let i = 0, j = 0; j < m; i++) {
-    if (i === n) return null;
-    if (p[i] === q[j]) j++;
-  }
-  const base = p.lastIndexOf("/") + 1;
-  const bonus = (i) => 1 + (i === 0 || "/-_. ".includes(p[i - 1]) ? 3 : 0) + (i >= base ? 2 : 0);
-  // best[j][i]: best score with q[j] placed at p[i]; from[j][i]: where q[j-1] went
-  const best = [], from = [];
-  for (let j = 0; j < m; j++) {
-    best.push(new Array(n).fill(NONE));
-    from.push(new Array(n).fill(-1));
-    let runMax = NONE, runAt = -1; // best of row j-1 over positions < i-1
-    for (let i = j; i < n; i++) {
-      if (j > 0 && i >= 2 && best[j - 1][i - 2] > runMax) { runMax = best[j - 1][i - 2]; runAt = i - 2; }
-      if (p[i] !== q[j]) continue;
-      if (j === 0) { best[0][i] = bonus(i); continue; }
-      const joined = best[j - 1][i - 1] === NONE ? NONE : best[j - 1][i - 1] + 5;
-      if (joined === NONE && runMax === NONE) continue;
-      if (joined >= runMax) { best[j][i] = joined + bonus(i); from[j][i] = i - 1; }
-      else { best[j][i] = runMax + bonus(i); from[j][i] = runAt; }
-    }
-  }
-  let end = -1;
-  for (let i = 0; i < n; i++) if (best[m - 1][i] !== NONE && (end < 0 || best[m - 1][i] > best[m - 1][end])) end = i;
-  if (end < 0) return null;
-  const hits = [];
-  for (let j = m - 1, i = end; j >= 0; i = from[j][i], j--) hits.unshift(i);
-  return { path, hits, score: best[m - 1][end] - n / 100 };
 }
 
 export default class QuickOpen extends View {

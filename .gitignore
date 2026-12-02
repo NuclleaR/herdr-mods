@@ -9,6 +9,8 @@ mods/*/switches.js
 mods/*/exec-tool.js
 mods/*/open-link.js
 mods/*/link-rules.js
+mods/*/worktree.js
+mods/*/fuzzy.js
 
 # scripts/package.sh output
 dist/
