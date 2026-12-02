@@ -20,7 +20,8 @@ Or both at once: `… | bash -s -- quick-open micro`. Linux and macOS only. Need
 | `files-edit` | An Edit button in the Files panel preview: opens the file in micro | `micro` |
 | `changes` | Herdr's Changes panel plus, on hover, stage `+`, unstage `−` and discard `↺` (confirmed in the row); `?` marks untracked files; Commit takes what is staged and every tracked change, never untracked files; an Edit button over the diff opens the file in micro in a new tab | `git`, `micro` |
 | `vscode` | Tab-bar button: open the focused folder in VS Code (Remote-SSH for remote spaces) | `code` |
-| `prs` | Side panel with your open GitLab MRs / GitHub PRs; Ctrl+click links open in the browser `nr-links.json` picks | `glab` or `gh` |
+| `links` | Ctrl+click a link in a terminal: it opens in the browser `nr-links.json` names for its host; a Links tab-bar button and "Edit link rules" in the command palette open that file | `micro` |
+| `prs` | Side panel with your open GitLab MRs / GitHub PRs; ↗ opens one in the browser `nr-links.json` picks | `glab` or `gh` |
 | `worktrees` | Side panel with the git worktrees of the focused repo | `git` |
 | `just` | Side panel with the just recipes of the focused folder | `just` |
 | `docker` | Side panel with docker and podman containers | `docker` or `podman` |
@@ -35,6 +36,7 @@ hm rm <mod>…          remove
 hm update             newer release: reinstall what is installed, and hm itself
 hm rebuild            rebuild the files: nr-tabs, nr-files, nr-layout
 hm apply              show them: switch the Herdr window to nr-layout
+hm links              edit which browser opens which host (nr-links.json)
 hm dev <clone>        use a local clone of this repo: symlinks, no downloads
 ```
 
@@ -50,9 +52,38 @@ the window shows another layout, e.g. after the first `hm add` (it says so).
 `hm rebuild` (the tab bar says so when Herdr's files changed); if a patch no
 longer applies, the previous build stays.
 
-`prs` reads `~/.config/herdr-app/nr-links.json`, created from
-`mods/nr-prs/links.example.json` on install and never overwritten: which hosts
-open in which browser.
+## Which browser opens a link
+
+The rules live in `~/.config/herdr-app/nr-links.json`. `links` creates it from
+`mods/nr-links/links.example.json` on install and never overwrites it. They
+apply to Ctrl+click on a URL in a terminal (`links`) and to the ↗ button of the
+MRs/PRs panel (`prs`, with or without `links`). A link whose host no rule names,
+or any link when the file is missing, opens in the system's default browser.
+
+To edit the rules, any of:
+
+- the **Links** button in the tab bar (`links`; Panels can hide it);
+- **Edit link rules** in the command palette (`links`);
+- `hm links` in a terminal (your `$VISUAL` or `$EDITOR`).
+
+The first two open micro in a new tab; from a remote space, the system's text
+editor, since the file is on this computer.
+
+```json
+{
+  "rules": [
+    { "hosts": ["gitlab.mycompany.com", "*.atlassian.net"], "open": ["brave"] },
+    { "hosts": ["github.com"], "open": ["firefox", "--new-window"] }
+  ]
+}
+```
+
+- `hosts`: exact host names; `*.x` matches every subdomain of `x`, not `x` itself.
+- `open`: the browser command and its arguments; the URL is added last.
+- The first rule that matches wins.
+- The file is read on every click: an edit applies at once, no restart.
+- A broken file or rule is reported once in a notification; a browser that is
+  not installed falls back to the default one, with a warning.
 
 ## Layout of this repo
 

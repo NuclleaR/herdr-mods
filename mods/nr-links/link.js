@@ -2,7 +2,7 @@
 // browser its rule names; everything else is passed on to Herdr, which opens it in
 // the system's default browser. Herdr offers a click only when it matches a rule in
 // this mod's mod.json "link_handlers" (every http(s) URL: the hosts are per machine,
-// in nr-links.json); the layout's "link_handlers": ["nr-prs", …] sets the order.
+// in nr-links.json); the layout's "link_handlers": ["nr-links", …] sets the order.
 import { notify } from "herdr";
 import { browserCommand, launch } from "./open-link.js";
 

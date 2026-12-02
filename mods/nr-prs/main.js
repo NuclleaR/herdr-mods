@@ -6,7 +6,8 @@ import { h_flex, v_flex } from "gpui-base";
 import { checking, focused, notify, panes, shared, spaces, theme } from "herdr";
 import { execTool } from "./exec-tool.js";
 import { openBranch } from "./worktree.js";
-// The same host rules as Ctrl+click in a terminal (nr-links.json).
+// The same host rules as nr-links' Ctrl+click in a terminal (nr-links.json),
+// whether or not nr-links is installed: lib/open-link.js, copied in.
 import { openUrl } from "./open-link.js";
 
 const REFRESH_MS = 120000;

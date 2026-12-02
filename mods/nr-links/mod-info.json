@@ -1,0 +1,28 @@
+{
+  "description": "Ctrl+click a link in a terminal: the browser nr-links.json names for its host, else the default one; Links button and palette command edit the rules",
+  "lib": [
+    "open-link.js",
+    "link-rules.js",
+    "exec-tool.js",
+    "micro.js"
+  ],
+  "programs": [
+    "micro"
+  ],
+  "link_handler": true,
+  "order": 60,
+  "icons": [
+    "link.svg"
+  ],
+  "button": {
+    "id": "links",
+    "label": "Links",
+    "icon": "link.svg",
+    "switch": true
+  },
+  "config": {
+    "file": "nr-links.json",
+    "example": "links.example.json",
+    "was": "my-links.json"
+  }
+}

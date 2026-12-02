@@ -1,14 +1,15 @@
 {
-  "description": "Side panel with your open GitLab MRs / GitHub PRs; Ctrl+click links open in the browser nr-links.json picks",
+  "description": "Side panel with your open GitLab MRs / GitHub PRs; ↗ opens one in the browser nr-links.json picks",
   "was": "my-prs",
   "lib": [
-    "exec-tool.js"
+    "exec-tool.js",
+    "open-link.js",
+    "link-rules.js"
   ],
   "programs": [
     "glab|gh"
   ],
   "order": 10,
-  "link_handler": true,
   "icons": [
     "merge-request.svg",
     "approved.svg",
@@ -21,10 +22,5 @@
     "github_label": "PRs",
     "icon": "merge-request.svg",
     "when": "repo"
-  },
-  "config": {
-    "file": "nr-links.json",
-    "example": "links.example.json",
-    "was": "my-links.json"
   }
 }

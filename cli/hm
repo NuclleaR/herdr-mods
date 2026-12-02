@@ -29,6 +29,7 @@ hm: Herdr mods by name
   hm update             newer release: reinstall what is installed
   hm rebuild            rebuild the files: nr-tabs, nr-files, nr-layout
   hm apply              show them: switch the Herdr window to nr-layout
+  hm links              edit which browser opens which host (nr-links.json)
   hm dev <clone>        use a local clone of herdr-mods: symlinks, no downloads
 
 Names may drop the nr- prefix: hm add quick-open prs
@@ -554,6 +555,12 @@ cmd_update() {
     fi
 }
 
+cmd_links() {
+    local file="$HERDR_HOME/nr-links.json"
+    [[ -f $file ]] || die "No nr-links.json yet, install links first: hm add links"
+    exec "${VISUAL:-${EDITOR:-vi}}" "$file"
+}
+
 cmd_apply() {
     [[ -f "$HERDR_HOME/layouts/nr-layout.json" ]] || die "No nr-layout yet, install a mod first: hm add <mod>"
     local out
@@ -585,6 +592,7 @@ main() {
         update) need jq curl tar herdr-app; cmd_update ;;
         rebuild) need jq herdr-app; load_index; rebuild ;;
         apply) need herdr-app; cmd_apply ;;
+        links) cmd_links ;;
         dev) need jq herdr-app; cmd_dev "$@" ;;
         '' | -h | --help | help) usage ;;
         *) usage >&2; exit 1 ;;

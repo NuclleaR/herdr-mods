@@ -28,7 +28,7 @@ Not published on herdr.dev (no `herdr-mod` topic).
 - Distribution: GitHub Releases — one `.tar.gz` per mod, `patches.tar.gz`
   (`patches/` + `lib/`), `index.json`, `install.sh`, `hm`; built by GitHub
   Actions on a `v*` tag. First tag `v0.1.0`.
-- dotenv installs all nine mods on its machines.
+- dotenv installs the mods on its machines.
 - A Herdr update may break the `nr-tabs` / `nr-files` patches: the rebuild then
   keeps the previous build and says so. Accepted.
 
@@ -41,7 +41,8 @@ Not published on herdr.dev (no `herdr-mod` topic).
 | `nr-files-edit` | `my-files` patch |
 | `nr-changes` | new: fork of Herdr's Changes with stage, unstage, discard, Edit |
 | `nr-vscode` | `open-in-vscode` |
-| `nr-prs` | `my-prs` |
+| `nr-prs` | `my-prs` (without the link handler since `nr-links`) |
+| `nr-links` | split from `nr-prs`: Ctrl+click link handler, `nr-links.json`, Links button and palette command |
 | `nr-worktrees` | `my-worktrees` |
 | `nr-just` | `my-just` |
 | `nr-docker` | `my-docker` |
@@ -50,6 +51,13 @@ Not published on herdr.dev (no `herdr-mod` topic).
 Built by `hm`, not installable by name: `nr-tabs` (when a mod has a `panel` or
 `button`), `nr-files` (with `nr-files-edit`), `nr-layout` (when any of those, a
 link handler or a `replaces` mod is installed, or it exists already).
+
+`nr-links` owns the link rules, so they work without `nr-prs`: they are not
+about merge requests. `lib/open-link.js` and `lib/link-rules.js` hold the logic;
+`nr-prs` gets its own copy for its ↗ button, which therefore follows the same
+rules with or without `nr-links`. The rules are edited through a visible entry
+(tab-bar button, palette command `"palette"` in `mod.json`, `hm links`), since a
+config file nobody sees gets forgotten.
 
 `nr-changes` is a fork, not a build: Herdr's `changes/main.js` copied into the
 repo once and changed there. `replaces: "changes"` makes `nr-layout` show it in

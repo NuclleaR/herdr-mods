@@ -1,5 +1,1 @@
-{
-  "place": "none",
-  "title": "Merge requests",
-  "link_handlers": [{ "kind": "url", "pattern": "^https?://" }]
-}
+{ "place": "none", "title": "Merge requests" }

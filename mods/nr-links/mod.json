@@ -1,0 +1,9 @@
+{
+  "place": "none",
+  "title": "Link rules",
+  "overlay": { "kind": "popup", "width": 2, "height": 2 },
+  "link_handlers": [{ "kind": "url", "pattern": "^https?://" }],
+  "palette": [
+    { "title": "Edit link rules", "command": "mod.open", "args": { "name": "nr-links" }, "words": "links browser open url nr-links.json" }
+  ]
+}
