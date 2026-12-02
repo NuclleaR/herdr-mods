@@ -32,15 +32,24 @@ const ACTION_TIMEOUT = 120_000;
 // Lines of history shown before the log follows.
 const LOG_TAIL = "200";
 
-// A stopped container's log ends at once: the tab waits for Enter so it can be read.
-const HOLD = '"$@"; printf "\\n[container stopped · Enter closes]"; read _';
+// Herdr runs a terminal's argv and then an interactive shell in its place, so the
+// tab outlives the log. This wrapper ends the terminal itself once the log ends:
+// `hc kill` leaves it finished, where a signal to the shell gets it recovered (keep).
+// The INT trap lets Ctrl+C stop the log but not the wrapper; exec resets it, so
+// the CLI still dies on Ctrl+C. A stopped container's log ends at once: then the
+// tab waits for Enter so it can be read ($1 = hold).
+const CLOSE = `trap : INT
+mode=$1; shift
+"$@"
+if [ "$mode" = hold ]; then printf '\\n[container stopped · Enter closes]'; read _; fi
+hc kill "$HC_TERMINAL_ID" >/dev/null 2>&1`;
 
 // A new tab with the container's log; Ctrl+C closes it.
 function openLogs(container) {
   const follow = isUp(container);
   const argv = toolArgv(container.engine, ["logs", ...(follow ? ["-f"] : []), "--tail", LOG_TAIL, container.id]);
   run("terminal.open", {
-    argv: follow ? argv : ["sh", "-c", HOLD, "sh", ...argv],
+    argv: ["sh", "-c", CLOSE, "sh", follow ? "follow" : "hold", ...argv],
     place: "tab",
     name: `logs ${container.name}`,
   }).catch((error) => notify({ title: `Could not open the logs of ${container.name}`, body: `${error}`, level: "error" }));
