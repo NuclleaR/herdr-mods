@@ -43,6 +43,7 @@ Not published on herdr.dev (no `herdr-mod` topic).
 | `nr-vscode` | `open-in-vscode` |
 | `nr-prs` | `my-prs` (without the link handler since `nr-links`) |
 | `nr-branches` | new: Alt+S branch switcher; reuses `nr-prs`' open-branch logic (`lib/worktree.js`) and quick-open's matcher (`lib/fuzzy.js`) |
+| `nr-ports` | new: listening dev servers and containers by space. A server is a runtime process (node, bun, deno, python, ruby, java, php): Claude Code and VS Code also listen from project folders, so the folder alone can't tell. Opened by the machine's address, not a tunnel |
 | `nr-links` | split from `nr-prs`: Ctrl+click link handler, `nr-links.json`, Links button and palette command |
 | `nr-worktrees` | `my-worktrees` |
 | `nr-just` | `my-just` |

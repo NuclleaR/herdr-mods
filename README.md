@@ -26,7 +26,8 @@ Or both at once: `… | bash -s -- quick-open micro`. Linux and macOS only. Need
 | `worktrees` | Side panel with the git worktrees of the focused repo | `git` |
 | `just` | Side panel with the just recipes of the focused folder | `just` |
 | `docker` | Side panel with docker and podman containers (titled after the engines found); logs opens `logs -f --tail 200` in a new tab, Ctrl+C closes it | `docker` or `podman` |
-| `panels` | Tab-bar sliders button: switch the nr- buttons per space | |
+| `ports` | Side panel with the dev servers (node, bun, deno, python, ruby, java, php) and containers listening on the space's machine, grouped by the space each runs in; ↗ opens `http://<machine>:<port>`, ⎘ copies it, ✕ stops the server (confirmed in the row); a server on 127.0.0.1 only is marked "localhost only" on another machine | `ss` (Linux) or `lsof` (macOS) |
+| `panels` | Tab-bar sliders button: switch the nr- buttons per space; the button of a newly installed mod starts off in Default, turn it on here | |
 
 ## Commands
 

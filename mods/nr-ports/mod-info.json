@@ -1,0 +1,21 @@
+{
+  "description": "Side panel with the dev servers and containers listening on the space's machine, by space; open in the browser, copy the URL, stop",
+  "lib": [
+    "exec-tool.js",
+    "open-link.js",
+    "link-rules.js"
+  ],
+  "programs": [
+    "ss|lsof"
+  ],
+  "order": 45,
+  "icons": [
+    "ports.svg"
+  ],
+  "panel": {
+    "id": "ports",
+    "label": "Ports",
+    "icon": "ports.svg",
+    "when": null
+  }
+}
