@@ -21,7 +21,10 @@ Not published on herdr.dev (no `herdr-mod` topic).
 - CLI named `hm` (short to type).
 - Tools run with the PATH a terminal has, not Herdr's plain one: many live in
   mise, `~/.cargo/bin` or `~/.local/bin`. `lib/exec-tool.js` runs a tool
-  directly first, then through the user's login shell, then `mise exec`. Every
+  directly first, then through the user's login shell, then `mise exec`. When
+  only `mise activate` in `.bashrc`/`.zshrc` puts mise on PATH, the login shell
+  does not see it, so mise's usual install paths (`~/.local/bin`,
+  `~/.local/share/mise/bin`, `/usr/local/bin`, `/opt/homebrew/bin`) are tried. Every
   mod and tabs patch that runs a tool goes through it; only `sh` runs directly.
 - Linux and macOS only, no Windows. `hm` keeps to bash 3.2 (macOS's
   `/bin/bash`: no `mapfile`) and BSD `sed`; the mods use `sh` and `/` paths.
