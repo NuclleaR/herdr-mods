@@ -385,7 +385,7 @@ build_files() {
     jq --arg v "$version" '.cloned_from = {name: "files", version: $v}' "$out/mod.json" > "$out/mod.json.new"
     mv "$out/mod.json.new" "$out/mod.json"
 
-    cp "$(src)/mods/nr-files-edit/edit.js" "$(src)/lib/micro.js" "$out/"
+    cp "$(src)/mods/nr-files-edit/edit.js" "$(src)/lib/editor.js" "$out/"
 }
 
 build_layout() {

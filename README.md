@@ -11,17 +11,24 @@ hm add quick-open micro
 Or both at once: `… | bash -s -- quick-open micro`. Linux and macOS only. Needs
 `curl`, `jq`, `tar` and `herdr-app`; `hm` goes to `~/.local/bin`.
 
+Files open in your text editor: `$VISUAL` or `$EDITOR` (from your login shell
+if Herdr was not started from one), in a split or tab. With neither set, the
+system's default app for text files opens them (`open -t` on macOS, `xdg-open`
+on Linux); a file in a remote space opens in the first of `micro`, `nano`,
+`vim`, `vi` on that machine. Ctrl+click on `file:12:3` puts the cursor there in
+micro, nano, vim/nvim, emacs, helix, VS Code, Cursor, Sublime and Zed.
+
 ## Mods
 
 | mod | what it does | needs |
 |---|---|---|
-| `micro` | Ctrl+click a file path in a terminal: it opens in micro, in a split below | `micro` |
-| `quick-open` | Alt+F: VS Code-style Go to file popup with a preview; Enter opens micro, Ctrl+Enter VS Code | `rg`, `micro` |
+| `micro` | Ctrl+click a file path in a terminal: it opens in your text editor, in a split below | |
+| `quick-open` | Alt+F: VS Code-style Go to file popup with a preview; Enter opens your text editor, Ctrl+Enter VS Code | `rg` |
 | `branches` | Alt+S or "Switch branch" in the command palette: fuzzy-find a local or origin branch; Enter goes to the space of its worktree, or makes a new worktree and space | `git` |
-| `files-edit` | An Edit button in the Files panel preview: opens the file in micro | `micro` |
-| `changes` | Herdr's Changes panel plus, on hover, stage `+`, unstage `−` and discard `↺` (confirmed in the row); `?` marks untracked files; Commit takes what is staged and every tracked change, never untracked files; an Edit button over the diff opens the file in micro in a new tab | `git`, `micro` |
+| `files-edit` | An Edit button in the Files panel preview: opens the file in your text editor | |
+| `changes` | Herdr's Changes panel plus, on hover, stage `+`, unstage `−` and discard `↺` (confirmed in the row); `?` marks untracked files; Commit takes what is staged and every tracked change, never untracked files; an Edit button over the diff opens the file in your text editor in a new tab | `git` |
 | `vscode` | Tab-bar button: open the focused folder in VS Code (Remote-SSH for remote spaces) | `code` |
-| `links` | Ctrl+click a link in a terminal: it opens in the browser `nr-links.json` names for its host; a Links tab-bar button and "Edit link rules" in the command palette open that file | `micro` |
+| `links` | Ctrl+click a link in a terminal: it opens in the browser `nr-links.json` names for its host; a Links tab-bar button and "Edit link rules" in the command palette open that file | |
 | `prs` | Side panel with your open GitLab MRs / GitHub PRs; ↗ opens one in the browser `nr-links.json` picks | `glab` or `gh` |
 | `worktrees` | Side panel with the git worktrees of the focused repo | `git` |
 | `just` | Side panel with the just recipes of the focused folder | `just` |
@@ -68,7 +75,7 @@ To edit the rules, any of:
 - **Edit link rules** in the command palette (`links`);
 - `hm links` in a terminal (your `$VISUAL` or `$EDITOR`).
 
-The first two open micro in a new tab; from a remote space, the system's text
+The first two open your text editor in a new tab; from a remote space, the system's text
 editor, since the file is on this computer.
 
 ```json

@@ -1,12 +1,11 @@
 {
-  "description": "Herdr's Changes panel with stage, unstage, discard and an Edit button that opens the file in micro",
+  "description": "Herdr's Changes panel with stage, unstage, discard and an Edit button that opens the file in the text editor",
   "replaces": "changes",
   "lib": [
-    "micro.js",
+    "editor.js",
     "exec-tool.js"
   ],
   "programs": [
-    "git",
-    "micro"
+    "git"
   ]
 }

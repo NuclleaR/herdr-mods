@@ -1,15 +1,15 @@
 // The Edit button in the preview header of nr-files: opens the shown file in
-// micro, in a new tab. `herdr-mods` splices the call into the
-// header of the shipped Files panel; micro.js is lib/micro.js, copied in.
+// the text editor ($EDITOR), in a new tab. `herdr-mods` splices the call into the
+// header of the shipped Files panel; editor.js is lib/editor.js, copied in.
 import { h_flex } from "gpui-base";
 import { notify } from "herdr";
-import { openInMicro } from "./micro.js";
+import { openInEditor } from "./editor.js";
 
 async function edit(root, file) {
   try {
-    await openInMicro({ file, folder: root, place: "tab" });
+    await openInEditor({ file, folder: root, place: "tab" });
   } catch (error) {
-    notify({ title: "Could not open micro", body: `${error}`, level: "error" });
+    notify({ title: "Could not open the editor", body: `${error}`, level: "error" });
   }
 }
 

@@ -4,16 +4,16 @@
 import { View, div } from "gpui-kit";
 import { closeOverlay, notify, props, spaces, window } from "herdr";
 import { linksFile } from "./open-link.js";
-import { openInMicro } from "./micro.js";
+import { openInEditor } from "./editor.js";
 import { execTool } from "./exec-tool.js";
 
-// The file is on this computer, where the browsers start. micro opens in a tab of
+// The file is on this computer, where the browsers start. The editor opens in a tab of
 // the active space, so only a local space can show it there; from a remote one it
 // goes to the system's text editor.
 async function editRules() {
   const file = linksFile(), folder = file.slice(0, file.lastIndexOf("/"));
   if (!spaces().find((s) => s.active)?.machine) {
-    await openInMicro({ file, folder, place: "tab" });
+    await openInEditor({ file, folder, place: "tab" });
     return;
   }
   const [opener, ...args] = window()?.platform === "macos" ? ["open", "-t"] : ["xdg-open"];

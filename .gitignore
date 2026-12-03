@@ -4,7 +4,7 @@ herdr.d.ts
 jsconfig.json
 
 # Copied from lib/ by `hm dev`: Herdr refuses an import from outside a mod's folder
-mods/*/micro.js
+mods/*/editor.js
 mods/*/switches.js
 mods/*/exec-tool.js
 mods/*/open-link.js

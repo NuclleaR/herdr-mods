@@ -2,11 +2,11 @@
 // Alt+F in keys.json). Lists the project's files with `rg --files` on the space's
 // machine, filters them fuzzily as you type and previews the selected one
 // (Markdown rendered, anything else as highlighted source).
-// ↑/↓ pick, Enter opens in micro (split below), Ctrl+Enter in VS Code, Esc closes.
+// ↑/↓ pick, Enter opens in the text editor (split below), Ctrl+Enter in VS Code, Esc closes.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Editor, EditorState, TextView } from "gpui-base";
 import { checking, closeOverlay, focused, notify, panes, props, readTextFile, settings, spaces, theme } from "herdr";
-import { openInMicro } from "./micro.js";
+import { openInEditor } from "./editor.js";
 import { execTool } from "./exec-tool.js";
 import { match } from "./fuzzy.js";
 
@@ -46,7 +46,7 @@ export default class QuickOpen extends View {
       this.showPreview(cx);
       cx.notify();
     });
-    this.input.on("submit", (e) => this.open(this.results[this.at]?.path, e.secondary ? "vscode" : "micro"));
+    this.input.on("submit", (e) => this.open(this.results[this.at]?.path, e.secondary ? "vscode" : "editor"));
     this.input.focus();
 
     const { cwd, on } = location();
@@ -92,9 +92,9 @@ export default class QuickOpen extends View {
     if (!path) return;
     const root = this.root, on = this.on;
     this.close();
-    if (how === "micro") {
-      openInMicro({ file: path, folder: root }).catch((error) =>
-        notify({ title: "Could not open micro", body: `${error}`, level: "error" }));
+    if (how === "editor") {
+      openInEditor({ file: path, folder: root }).catch((error) =>
+        notify({ title: "Could not open the editor", body: `${error}`, level: "error" }));
       return;
     }
     const args = on ? ["--remote", `ssh-remote+${on}`, root, `${root}/${path}`] : [root, `${root}/${path}`];
@@ -193,7 +193,7 @@ export default class QuickOpen extends View {
       })
       .child(h_flex().items_center().gap(8)
         .child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child("Go to file"))
-        .child(div().text_size(11).text_color(t.dim).child("Enter micro · Ctrl+Enter VS Code"))
+        .child(div().text_size(11).text_color(t.dim).child("Enter editor · Ctrl+Enter VS Code"))
         .child(div().id("quick-open-esc").px(6).py(2).rounded(5).text_size(11).text_color(t.dim).cursor_pointer()
           .hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.close()).child("Esc")))
       .child(h_flex().h(36).flex_none().px(10).gap(8).items_center().rounded(9).border_1().border_color(t.accent).bg(t.background)

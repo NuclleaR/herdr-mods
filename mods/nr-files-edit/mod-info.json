@@ -1,10 +1,7 @@
 {
-  "description": "An Edit button in the Files panel preview: opens the file in micro",
+  "description": "An Edit button in the Files panel preview: opens the file in the text editor",
   "patch": "files",
   "lib": [
-    "micro.js"
-  ],
-  "programs": [
-    "micro"
+    "editor.js"
   ]
 }

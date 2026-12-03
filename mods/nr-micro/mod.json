@@ -1,5 +1,5 @@
 {
   "place": "none",
-  "title": "Open in micro",
+  "title": "Open in editor",
   "link_handlers": [{ "kind": "file", "pattern": "." }]
 }

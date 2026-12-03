@@ -1,14 +1,13 @@
 {
-  "description": "Alt+F: VS Code-style Go to file popup with a preview; Enter opens micro, Ctrl+Enter VS Code",
+  "description": "Alt+F: VS Code-style Go to file popup with a preview; Enter opens the text editor, Ctrl+Enter VS Code",
   "was": "my-quick-open",
   "lib": [
-    "micro.js",
+    "editor.js",
     "exec-tool.js",
     "fuzzy.js"
   ],
   "programs": [
-    "rg",
-    "micro"
+    "rg"
   ],
   "keys": {
     "global": {
