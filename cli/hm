@@ -276,9 +276,9 @@ gen_buttons() {
           | (if $b.switch then "panelOn(\($b.id | tojson))" else "true" end) as $on
           | "run(\"mod.open\", { name: \($name | tojson) })" as $open
           | if $b.label then
-              "      .when(\($on), el => el.child(h_flex().id(\("nr-\($b.id)" | tojson)).h(26).px(8).gap(5).flex_none().items_center().rounded(6).text_size(12).bg(t.chrome).text_color(t.muted).hover(s => s.bg(t.hover)).on_mouse_down(\"left\", stop).on_click(() => \($open)).child(svg(\(icon($b.icon))).size(14)).child(\($b.label | tojson))))"
+              "      .when(\($on), el => el.child(h_flex().id(\("nr-\($b.id)" | tojson)).h(28).px(9).gap(6).flex_none().items_center().rounded(7).accessibility_label(\($b.label | tojson)).when(!panelLabels, el => el.tooltip(\($b.label | tojson))).text_size(12.5).text_color(t.muted).hover(s => s.bg(t.hover)).on_mouse_down(\"left\", stop).on_click(() => \($open)).child(svg(\(icon($b.icon))).size(14)).when(panelLabels, el => el.child(\($b.label | tojson)))))"
             else
-              "      .when(\($on), el => el.child(button(\($b.id | tojson), svg(\(icon($b.icon))).size(14), () => \($open))))"
+              "      .when(\($on), el => el.child(button(\($b.id | tojson), svg(\(icon($b.icon))).size(14), \($b.tooltip // $name | tojson), () => \($open))))"
             end
         else empty end'
 }
@@ -312,14 +312,15 @@ gen_module() {
 
 build_tabs() {
     local out="$1" mods="$2" version="$3" tmp="$4" from patches name icon repo git just line file
-    local anchor='enabled.includes("changes")' panels='shared("workspace.panels") ?? ["files", "changes"]'
-    local sync='this.syncPanel(space, panel, body, enabled);'
-    from="$HERDR_HOME/mods/tabs" patches="$(src)/patches/tabs"
+    # Herdr 0.1.18 draws the tab row with sheet-tabs; the older tabs mod still ships but is unused
+    local anchor='.when(panelIcons && enabled.includes("changes")' panels='shared("workspace.panels") ?? ["files", "changes"]'
+    local sync='this.syncPanel(space, panel, body, enabled, cx);'
+    from="$HERDR_HOME/mods/sheet-tabs" patches="$(src)/patches/tabs"
 
     cp -R "$from" "$out"
     drop_generated "$out"
-    for line in "$anchor" "$panels" "$sync" 'render() {'; do
-        exactly_one "$line" "$out/main.js" "tabs mod" || return 1
+    for line in "$anchor" "$panels" "$sync" 'render(cx) {'; do
+        exactly_one "$line" "$out/main.js" "sheet-tabs mod" || return 1
     done
 
     eval "$(gen_flags <<< "$mods")"
@@ -335,17 +336,17 @@ build_tabs() {
       [[ $git == true ]] && echo 'import { gitSpace } from "./git-space.js";'
       sed -e "/$anchor/r $tmp/buttons.txt" \
           -e "/$sync/r $tmp/start.txt" \
-          -e 's|render() {|render(cx) {|' \
           -e 's|shared("workspace.panels") ?? \["files", "changes"\]|[...(&), ...myPanels()]|' \
           "$out/main.js"
     } > "$out/main.js.new"
     mv "$out/main.js.new" "$out/main.js"
 
     while IFS= read -r file; do
-        sed -e 's|mods/tabs/|mods/nr-tabs/|g' -e 's|mod: "tabs"|mod: "nr-tabs"|g' "$file" > "$file.new"
+        # Not mods/tabs/: sheet-tabs draws the window buttons with the old tabs mod's icons
+        sed -e 's|mods/sheet-tabs/|mods/nr-tabs/|g' -e 's|mod: "sheet-tabs"|mod: "nr-tabs"|g' "$file" > "$file.new"
         mv "$file.new" "$file"
     done < <(find "$out" -name '*.js')
-    jq --arg v "$version" '.cloned_from = {name: "tabs", version: $v}' "$out/mod.json" > "$out/mod.json.new"
+    jq --arg v "$version" '.cloned_from = {name: "sheet-tabs", version: $v}' "$out/mod.json" > "$out/mod.json.new"
     mv "$out/mod.json.new" "$out/mod.json"
 
     # After the path rewrite: clone-check.js has to keep naming the shipped files
@@ -364,7 +365,7 @@ build_tabs() {
 }
 
 build_files() {
-    local out="$1" version="$2" header='text_right().text_size(12)' file
+    local out="$1" version="$2" header='.truncate().text_right().text_size(' file
 
     cp -R "$HERDR_HOME/mods/files" "$out"
     drop_generated "$out"
@@ -397,11 +398,11 @@ build_layout() {
     while IFS= read -r what; do
         count="$(jq --arg k "${what% *}" --arg v "${what#* }" '[.. | objects | select(.[$k]? == $v)] | length' "$shipped")"
         [[ $count == 1 ]] || { warn "The shipped main layout no longer has exactly one $what block"; return 1; }
-    done < <(printf '%s\n' 'mod tabs' 'mod files' 'id panel-body'; jq -r '.[] | .replaces // empty | "mod \(.)"' <<< "$mods")
+    done < <(printf '%s\n' 'mod sheet-tabs' 'mod files' 'id panel-body'; jq -r '.[] | .replaces // empty | "mod \(.)"' <<< "$mods")
 
     jq --argjson mods "$mods" --argjson tabs "$tabs" --argjson files "$files" --arg v "$version" '
         ($mods | map(select(.link_handler) | .name)) as $links
-        | if $tabs then (.. | objects | select(.mod? == "tabs") | .mod) |= "nr-tabs" else . end
+        | if $tabs then (.. | objects | select(.mod? == "sheet-tabs") | .mod) |= "nr-tabs" else . end
         | if $files then (.. | objects | select(.mod? == "files") | .mod) |= "nr-files" else . end
         | reduce ($mods[] | select(.replaces)) as $m (.; (.. | objects | select(.mod? == $m.replaces) | .mod) |= $m.name)
         | (.. | objects | select(.id? == "panel-body") | .children) += [$mods[] | select(.panel) | {id: .panel.id, type: "block", content: {mod: .name}}]
@@ -434,7 +435,8 @@ verify_window() {
     local report errors
     sleep 2
     report="$(herdr-app status 2>/dev/null)" || { note "Herdr is not running, so the layout was not verified"; return 0; }
-    errors="$(jq -r '.errors[]' <<< "$report")"
+    # Herdr also lists SSH machines it cannot reach: not something the build did
+    errors="$(jq -r '.errors[] | select(test(": cannot reach ") | not)' <<< "$report")"
     [[ -z $errors ]] && { ok "Herdr reports no errors"; return 0; }
     warn "Herdr reports errors, it may still show the previous version:"
     printf '    %s\n' "$errors" >&2

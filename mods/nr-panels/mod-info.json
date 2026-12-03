@@ -11,6 +11,7 @@
   "button": {
     "id": "panel-switches",
     "icon": "sliders.svg",
-    "switch": false
+    "switch": false,
+    "tooltip": "Panel switches"
   }
 }
