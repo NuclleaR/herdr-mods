@@ -15,14 +15,17 @@ Files open in your text editor: `$VISUAL` or `$EDITOR` (from your login shell
 if Herdr was not started from one), in a split or tab. With neither set, the
 system's default app for text files opens them (`open -t` on macOS, `xdg-open`
 on Linux); a file in a remote space opens in the first of `micro`, `nano`,
-`vim`, `vi` on that machine. Ctrl+click on `file:12:3` puts the cursor there in
-micro, nano, vim/nvim, emacs, helix, VS Code, Cursor, Sublime and Zed.
+`vim`, `vi` on that machine.
+
+Ctrl+click on a file path in a terminal (`micro`) does not edit: it shows the
+file in a new tab with `bat` (`batcat` on Debian), else `cat`, run in your login
+shell on the space's machine. `file:12` highlights line 12 in bat.
 
 ## Mods
 
 | mod | what it does | needs |
 |---|---|---|
-| `micro` | Ctrl+click a file path in a terminal: it opens in your text editor, in a split below | |
+| `micro` | Ctrl+click a file path in a terminal: it shows in a new tab, with `bat` (else `cat`) | `bat` (optional) |
 | `quick-open` | Alt+F: VS Code-style Go to file popup with a preview; Enter opens your text editor, Ctrl+Enter VS Code | `rg` |
 | `branches` | Alt+S or "Switch branch" in the command palette: fuzzy-find a local or origin branch; Enter goes to the space of its worktree, or makes a new worktree and space | `git` |
 | `files-edit` | An Edit button in the Files panel preview: opens the file in your text editor | |

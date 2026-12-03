@@ -1,9 +1,6 @@
 {
-  "description": "Ctrl+click a file path in a terminal: it opens in the text editor, in a split below",
+  "description": "Ctrl+click a file path in a terminal: it shows in a new tab, with bat (else cat)",
   "was": "open-in-micro",
-  "lib": [
-    "editor.js"
-  ],
   "link_handler": true,
   "order": 90
 }

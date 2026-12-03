@@ -39,7 +39,7 @@ Not published on herdr.dev (no `herdr-mod` topic).
 
 | name | was |
 |---|---|
-| `nr-micro` | `open-in-micro` |
+| `nr-micro` | `open-in-micro`; since 2026-12-03 a Ctrl+click shows the file (bat, else cat) in a new tab instead of editing it |
 | `nr-quick-open` | `my-quick-open` |
 | `nr-files-edit` | `my-files` patch |
 | `nr-changes` | new: fork of Herdr's Changes with stage, unstage, discard, Edit |
