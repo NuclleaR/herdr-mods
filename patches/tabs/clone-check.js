@@ -4,8 +4,9 @@
 import { appHome, checking, notify, readTextFile } from "herdr";
 
 const BUILT_FROM = [
-  ["mods/sheet-tabs/main.js", "mods/nr-tabs/shipped/tabs-main.txt"],
-  ["mods/files/main.js", "mods/nr-tabs/shipped/files-main.txt"],  ["layouts/main.json", "mods/nr-tabs/shipped/main-layout.txt"],
+  ["mods/sheet-tabs/main.js", "mods/nr-tabs/shipped/sheet-tabs-main.txt"],
+  ["mods/files/main.js", "mods/nr-tabs/shipped/files-main.txt"],
+  ["layouts/main.json", "mods/nr-tabs/shipped/main-layout.txt"],
 ];
 
 let checked = false;

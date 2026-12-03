@@ -3,7 +3,7 @@
 // Hosts and logins come from glab's and gh's own config, never from this repo.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { checking, focused, notify, panes, shared, spaces, theme } from "herdr";
+import { checking, focused, notify, panes, props, shared, spaces, theme } from "herdr";
 import { execTool } from "./exec-tool.js";
 import { openBranch } from "./worktree.js";
 // The same host rules as nr-links' Ctrl+click in a terminal (nr-links.json),
@@ -277,10 +277,14 @@ export default class MyPrs extends View {
     }
     const title = FORGES[repo?.forge]?.title ?? "Merge requests";
     const empty = this.loading ? `Loading ${title.toLowerCase()}…` : `No open ${title.toLowerCase()}`;
-    return v_flex().id("nr-prs").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background)
-      .border_1().border_color(t.border).text_color(t.foreground).text_size(13)
-      .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
-        .child(div().font_semibold().child(title))
+    // bare: drawn flat on the sheet, as Herdr's own panels since 0.1.20
+    const bare = props()?.bare === true;
+    return v_flex().id("nr-prs").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
+      .when(!bare, (el) => el.rounded(10).bg(t.background).border_1().border_color(t.border))
+      .child(h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(8).items_center()
+        .when(bare, (el) => el.text_size(12.5))
+        .when(!bare, (el) => el.border_b(1).border_color(t.border))
+        .child((bare ? div().font_medium() : div().font_semibold()).child(title))
         .child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted).child(`${this.mrs.length} open`))
         .child(div().flex_1())
         .child(div().id("prs-refresh").size(22).flex().items_center().justify_center().rounded(5).cursor_pointer().text_color(t.dim)

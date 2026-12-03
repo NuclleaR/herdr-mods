@@ -2,7 +2,7 @@
 // the nr-tabs mod shares as "nr.just". A click runs one in a new terminal below.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState } from "gpui-base";
-import { run, shared, theme } from "herdr";
+import { props, run, shared, theme } from "herdr";
 import { execTool } from "./exec-tool.js";
 
 // terminal.open runs its argv directly: without an interactive shell mise is not
@@ -164,14 +164,18 @@ export default class MyJust extends View {
       this.refresh(cx);
     }
     const count = this.groups.reduce((n, [, recipes]) => n + recipes.length, 0);
+    // bare: drawn flat on the sheet, as Herdr's own panels since 0.1.20
+    const bare = props()?.bare === true;
     return v_flex().id("nr-just").track_focus(this.handle)
       .on_key_down((e, cx) => {
         if (e.key === "escape" && this.asking) { this.asking = null; cx.stop_propagation(); cx.notify(); }
       })
-      .size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background)
-      .border_1().border_color(t.border).text_color(t.foreground).text_size(13)
-      .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
-        .child(div().font_semibold().child("Just"))
+      .size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
+      .when(!bare, (el) => el.rounded(10).bg(t.background).border_1().border_color(t.border))
+      .child(h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(8).items_center()
+        .when(bare, (el) => el.text_size(12.5))
+        .when(!bare, (el) => el.border_b(1).border_color(t.border))
+        .child((bare ? div().font_medium() : div().font_semibold()).child("Just"))
         .child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted).child(`${count} recipes`))
         .child(div().flex_1())
         .child(div().id("just-refresh").size(22).flex().items_center().justify_center().rounded(5).cursor_pointer().text_color(t.dim)

@@ -4,13 +4,21 @@
 // installed mods. Herdr's Files and Changes stay with its "workspace.panels".
 import { setShared, shared, spaces } from "herdr";
 import { KEY, isOn, readStore, withNew } from "./switches.js";
-import { PANELS, SWITCHES } from "./buttons.js";
+import { BUTTONS, PANELS, SWITCHES } from "./buttons.js";
 
 let published;
 
 export function panelOn(id) {
   const space = spaces().find((s) => s.active);
   return isOn(readStore(shared), space?.id ?? null, id);
+}
+
+// The room the shown nr- buttons take in the tab row, with labels or as icons,
+// by the same measure the row uses for Files (64) and Changes (86): 28 for an
+// icon-only button, 32 per icon, and about 7 px a letter after 38 for a label.
+export function nrWidths(labels) {
+  return BUTTONS.filter((b) => !b.switch || panelOn(b.switch))
+    .reduce((sum, b) => sum + (b.label === null ? 28 : labels ? 38 + 7 * b.label.length : 32), 0);
 }
 
 // The installed side panels that are on here: with Herdr's, the panels that may be

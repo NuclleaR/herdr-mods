@@ -4,7 +4,7 @@
 // stopped container only offers logs and remove. Both CLIs take the same ps format and commands; a missing one is skipped.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { checking, focused, notify, run, spaces, theme } from "herdr";
+import { checking, focused, notify, props, run, spaces, theme } from "herdr";
 import { execTool, toolArgv } from "./exec-tool.js";
 
 // One JSON object per line. Built field by field rather than `{{json .}}`, which
@@ -219,11 +219,15 @@ export default class MyDocker extends View {
     const all = this.groups.flatMap(([, , containers]) => containers);
     const running = all.filter((c) => c.state === "running").length;
     const error = this.actionError || this.error;
+    // bare: drawn flat on the sheet, as Herdr's own panels since 0.1.20
+    const bare = props()?.bare === true;
     return v_flex().id("nr-docker")
-      .size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background)
-      .border_1().border_color(t.border).text_color(t.foreground).text_size(13)
-      .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
-        .child(div().font_semibold().child(this.engines.length
+      .size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
+      .when(!bare, (el) => el.rounded(10).bg(t.background).border_1().border_color(t.border))
+      .child(h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(8).items_center()
+        .when(bare, (el) => el.text_size(12.5))
+        .when(!bare, (el) => el.border_b(1).border_color(t.border))
+        .child((bare ? div().font_medium() : div().font_semibold()).child(this.engines.length
           ? this.engines.map((e) => e[0].toUpperCase() + e.slice(1)).join(" + ")
           : "Containers"))
         .child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted)

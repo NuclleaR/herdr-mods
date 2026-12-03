@@ -14,7 +14,7 @@
 // Linux lists through `ss`, macOS through `lsof`.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { checking, exec, focused, spaces, theme } from "herdr";
+import { checking, exec, focused, props, spaces, theme } from "herdr";
 import { execTool } from "./exec-tool.js";
 import { openUrl } from "./open-link.js";
 
@@ -287,11 +287,15 @@ export default class Ports extends View {
       this.refresh(cx);
     }
     const count = this.groups.reduce((n, [, rows]) => n + rows.length, 0);
+    // bare: drawn flat on the sheet, as Herdr's own panels since 0.1.20
+    const bare = props()?.bare === true;
     return v_flex().id("nr-ports")
-      .size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background)
-      .border_1().border_color(t.border).text_color(t.foreground).text_size(13)
-      .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
-        .child(div().font_semibold().child("Ports"))
+      .size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
+      .when(!bare, (el) => el.rounded(10).bg(t.background).border_1().border_color(t.border))
+      .child(h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(8).items_center()
+        .when(bare, (el) => el.text_size(12.5))
+        .when(!bare, (el) => el.border_b(1).border_color(t.border))
+        .child((bare ? div().font_medium() : div().font_semibold()).child("Ports"))
         .child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted).child(`${count}`))
         .child(div().min_w(0).truncate().text_size(11).text_color(t.dim).child(on ?? "this computer"))
         .child(div().flex_1())

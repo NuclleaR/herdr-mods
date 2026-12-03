@@ -76,7 +76,9 @@ anchors for a patch to survive Herdr updates.
 The old `my-tabs` patch named every button. Now `hm` generates, from the
 installed mods' `mod-info.json`:
 
-- the button lines spliced after Herdr's Changes button;
+- the button lines spliced after Herdr's Changes button, styled like it: when
+  the row is narrow they drop their labels, then go, as Files and Changes do;
+  the row's width sums (`panelWidths`, `iconWidths`) add theirs (`nrWidths`);
 - the start of `render`: only the detectors the panels need (`repo`, `git`,
   `just`), and hiding a panel whose detector says "not here";
 - `buttons.js`: `PANELS` and `SWITCHES`. `nr-tabs` shares `SWITCHES` as
@@ -84,6 +86,13 @@ installed mods' `mod-info.json`:
 
 Icons of all installed mods are copied into `nr-tabs`: Herdr does not draw SVGs
 through a symlinked mod folder (`hm dev`).
+
+Since Herdr 0.1.18 the main layout's tab row is `sheet-tabs`, not `tabs`:
+`nr-tabs` is a clone of `sheet-tabs` (its `mods/tabs/` window icons stay
+Herdr's). Since 0.1.20 the layout gives Files and Changes `props: {bare: true}`
+(flat on the sheet, a 32 px header); `nr-layout` gives the nr- panels the same
+props, and each panel draws itself the way Herdr's do, the card look without
+`bare`.
 
 ## State
 

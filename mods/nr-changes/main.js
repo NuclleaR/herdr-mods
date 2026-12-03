@@ -5,7 +5,7 @@
 // (`git commit -a`), which leaves untracked files alone until they are staged.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list } from "gpui-base";
-import { spaces, panes, focused, readTextFile, watchFolder, theme, settings, window, checking, notify } from "herdr";
+import { spaces, panes, focused, readTextFile, watchFolder, theme, settings, window, checking, notify, props } from "herdr";
 import { openInEditor } from "./editor.js";
 // git from the PATH a terminal has (mise, ~/.local/bin), not only the plain one
 import { execTool as exec } from "./exec-tool.js";
@@ -377,12 +377,17 @@ export default class Changes extends View {
     const t = theme(), size = settings().font_size, add = this.files.reduce((n, f) => n + f.add, 0), del = this.files.reduce((n, f) => n + f.del, 0);
     const enabled = Boolean(this.message.trim() && this.root && !this.busy && !this.loading && this.committable());
     const editable = this.root && this.files.find((f) => f.path === this.open && f.status !== "D");
-    return v_flex().id("changes").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(13).track_focus(this.handle)
+    const bare = props()?.bare === true;
+    return v_flex().id("changes").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
+      .when(!bare, el => el.rounded(10).bg(t.background).border_1().border_color(t.border))
+      .track_focus(this.handle)
       .on_key_down((e, cx) => {
         if (e.key === "escape" && this.typing) { this.typing = false; this.handle.focus(); cx.stop_propagation(); cx.notify(); }
       })
-      .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
-        .child(div().font_semibold().child("Changes"))
+      .child(h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(8).items_center()
+        .when(bare, el => el.text_size(12.5))
+        .when(!bare, el => el.border_b(1).border_color(t.border))
+        .child((bare ? div().font_medium() : div().font_semibold()).child("Changes"))
         .child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted).child(`${this.files.length} files`))
         .child(div().flex_1()).child(div().text_size(11).text_color(t.ansi2).child(`+${add}`)).child(div().text_size(11).text_color(t.ansi1).child(`−${del}`)))
       // overflow_y_scrollbar() wraps the list, so its flex sizing never reached the panel's layout.
@@ -408,10 +413,15 @@ export default class Changes extends View {
           .child(div().w_full().min_w(Math.max(300, this.longest * charWidth(size) + this.gutter(size) + 20)).h_full().child(v_virtual_list("changes-diff", this.rows.length, rowHeight(size), (i) => String(i),
             (range) => this.rows.slice(range.start, range.end).map((row) => this.diffRow(row, t, size))).size_full())))
         .child(Scrollbar.vertical("changes-diff").viewport_from_layout().absolute().inset_0())
-        // Top right of the diff, clear of its scrollbar
-        .when(Boolean(editable), (e) => e.child(h_flex().id("changes-edit").absolute().top(4).right(16).h(24).px(8).items_center().rounded(6)
-          .text_size(12).bg(t.chrome).text_color(t.muted).cursor_pointer()
-          .hover((s) => s.bg(t.hover)).on_click(() => this.edit(editable.path)).child("Edit")))
+        // Top right of the diff, clear of its scrollbar, centred on the first row (the @@ line).
+        // t.hover is see-through: it goes over an opaque t.chrome, or the diff shows through.
+        .when(Boolean(editable), (e) => {
+          const row = rowHeight(size), h = Math.min(24, row - 4);
+          return e.child(div().absolute().top((row - h) / 2).right(16).rounded(6).bg(t.chrome)
+            .child(h_flex().id("changes-edit").h(h).px(8).items_center().rounded(6)
+              .text_size(12).text_color(t.muted).cursor_pointer()
+              .hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.edit(editable.path)).child("Edit")));
+        })
         .when(!this.open && this.files.length > 0, (e) => e.child(div().absolute().top(6).px(12).text_size(11).text_color(t.dim).child("Select a file to view its changes"))))
       .when(Boolean(this.note), (e) => e.child(div().px(10).pb(8).text_size(11).text_color(t.ansi1).child(this.note)))
       .child(h_flex().flex_none().p(10).gap(8).border_t(1).border_color(t.border)

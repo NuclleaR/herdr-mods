@@ -50,7 +50,8 @@ hm dev <clone>        use a local clone of this repo: symlinks, no downloads
 ```
 
 The side panels, the tab-bar buttons, `files-edit` and the link handlers live in
-clones of Herdr's own `tabs`, `files` and `main` layout: `hm` builds them as
+clones of Herdr's own `sheet-tabs` (the tab row of the main layout), `files`
+and `main` layout: `hm` builds them as
 `nr-tabs`, `nr-files` and `nr-layout` from what the installed Herdr ships, with
 only the installed mods in them. `changes` is a fork of Herdr's Changes panel
 kept in this repo; `nr-layout` shows it in place of the shipped one, and a
@@ -110,7 +111,8 @@ scripts/package.sh    builds the release assets
 takes over), `lib`, `programs` (`a|b` for either), `keys` (merged into
 `keys.json`; a key already used for something else is left alone), `panel`
 (`id`, `label`, `github_label`, `icon`, `when`: `repo`/`git`/`just`/null),
-`button` (`id`, `label` or icon only, `icon`, `switch`), `link_handler`,
+`button` (`id`, `label` or icon only, `icon`, `tooltip` for an icon-only one,
+`switch`), `link_handler`,
 `order` (tab bar and link handlers), `icons` (served from `nr-tabs`: Herdr does
 not draw SVGs through a symlinked folder), `config` (a per-machine file made
 from an example), `patch` (`files`: no folder of its own), `replaces` (the
