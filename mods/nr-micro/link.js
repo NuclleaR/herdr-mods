@@ -13,8 +13,15 @@ const OUTER = `case "\${SHELL##*/}" in bash|zsh|ksh|dash|sh) s=$SHELL ;; *) s=sh
 script=$1; shift
 exec "$s" -lc "$script" "$0" "$@"`;
 
-// $1 the file, $2 the clicked line (empty: none), which bat highlights.
+// $1 the file, $2 the clicked line (empty: none), which bat highlights. A path
+// at the end of a sentence comes with its full stop or comma: while it is not a
+// file, the last punctuation mark goes.
 const PREVIEW = `f=$1 l=$2
+g=$f
+while [ ! -f "$g" ]; do
+  case $g in *[.,\\;:!?\\)\\]\\}\\"\\'\\>\\\`]) g=\${g%?} ;; *) break ;; esac
+done
+[ -f "$g" ] && f=$g
 if [ ! -f "$f" ]; then echo "$f is not a file here"; exit 1; fi
 if [ -s "$f" ] && ! grep -Iq . "$f"; then echo "$f is not a text file"; exit 1; fi
 for b in bat batcat; do
@@ -24,12 +31,23 @@ exec cat -- "$f"`;
 
 const isPositive = (n) => Number.isInteger(n) && n > 0;
 
+// What a sentence may put right after a path: `see a.js.`, `(a.js)`, `"a.js",`
+const TRAILING = /[.,;:!?)\]}"'>`]$/;
+
+// The path as clicked, then without each trailing punctuation mark in turn.
+function candidates(path) {
+  const out = [path];
+  while (TRAILING.test(out[out.length - 1])) out.push(out[out.length - 1].slice(0, -1));
+  return out;
+}
+
 // Herdr gives no resolved path for a remote terminal, only the text that was
-// clicked, which may still carry the :line:column suffix it parsed.
+// clicked, which may still carry the :line:column suffix it parsed (before any
+// punctuation after it). The preview drops what is left of the punctuation.
 function remotePath(link) {
   if (link.raw.startsWith("file:")) return null;
   if (link.line === undefined) return link.raw;
-  return link.raw.replace(/(:\d+(-\d+)?(:\d+)?|#L\d+(-L?\d+)?)$/, "");
+  return link.raw.replace(/[.,;:!?)\]}"'>`]*$/, "").replace(/(:\d+(-\d+)?(:\d+)?|#L\d+(-L?\d+)?)$/, "");
 }
 
 export async function handleLink(click) {
@@ -38,8 +56,13 @@ export async function handleLink(click) {
 
   let file = link.path;
   if (file) {
-    const check = await exec("sh", ["-c", IS_TEXT, "sh", file]);
-    if (check.code !== 0) return "pass";
+    let found = null;
+    for (const path of candidates(file)) {
+      const check = await exec("sh", ["-c", IS_TEXT, "sh", path]);
+      if (check.code === 0) { found = path; break; }
+    }
+    if (!found) return "pass";
+    file = found;
   } else if (source.machine) {
     file = remotePath(link);
   }

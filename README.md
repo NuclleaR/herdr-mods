@@ -19,7 +19,9 @@ on Linux); a file in a remote space opens in the first of `micro`, `nano`,
 
 Ctrl+click on a file path in a terminal (`micro`) does not edit: it shows the
 file in a new tab with `bat` (`batcat` on Debian), else `cat`, run in your login
-shell on the space's machine. `file:12` highlights line 12 in bat.
+shell on the space's machine. `file:12` highlights line 12 in bat. A full stop,
+comma, bracket or quote right after the path (the end of a sentence) is
+dropped when the path without it is a file.
 
 ## Mods
 
