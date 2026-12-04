@@ -43,6 +43,7 @@ to Herdr's usual opener.
 | mod | what it does | needs |
 |---|---|---|
 | `preview` | Ctrl+click a file path in a terminal: it opens read-only in a new tab, Markdown as a document; find, copy, send the selection to the agent | |
+| `tasks` | Side panel with the task list of the agent in the focused terminal (`doc/<task>/TODO*.md` or SpecKit's `specs/<feature>/tasks.md`), grouped by heading with progress; see below | `jq` and `hc` where the agents run, for Set up |
 | `quick-open` | Alt+F: VS Code-style Go to file popup with a preview; Enter opens your text editor, Ctrl+Enter VS Code | `rg` |
 | `branches` | Alt+S or "Switch branch" in the command palette: fuzzy-find a local or origin branch; Enter goes to the space of its worktree, or makes a new worktree and space | `git` |
 | `files-edit` | An Edit button in the Files panel preview: opens the file in your text editor | |
@@ -55,6 +56,27 @@ to Herdr's usual opener.
 | `docker` | Side panel with docker and podman containers (titled after the engines found); logs opens `logs -f --tail 200` in a new tab, Ctrl+C closes it | `docker` or `podman` |
 | `ports` | Side panel with the dev servers (node, bun, deno, python, ruby, java, php) and containers listening on the space's machine, grouped by the space each runs in; ↗ opens `http://<machine>:<port>`, ⎘ copies it, ✕ stops the server (confirmed in the row); a server on 127.0.0.1 only is marked "localhost only" on another machine | `ss` (Linux) or `lsof` (macOS) |
 | `panels` | Tab-bar sliders button: switch the nr- buttons per space; the button of a newly installed mod starts off in Default, turn it on here | |
+
+## Which task the Tasks panel shows
+
+The panel follows the focused terminal. Its task is, first, the task list the
+Claude Code session in it last wrote or edited (`doc/<task>/TODO*.md`, or
+`specs/<feature>/tasks.md` from SpecKit; subagents count, reads don't); else
+the folder whose number starts the branch (`PV-6809-…` → `doc/PV-6809-*`,
+`001-albums` → `specs/001-albums`); else "No task yet". Steps are grouped by
+their `## ` heading (a SpecKit phase or user story), each with its progress; a
+group with every step done is folded. Several agents in one worktree each show
+their own task. The files are read on the agent's machine every 3 seconds.
+
+The first rule needs a hook on each machine where agents run: **Set up** in the
+panel writes `~/.claude/hooks/nr-task.sh` there and adds it to
+`~/.claude/settings.json` (`SessionStart`, and `PostToolUse` on
+Write/Edit/MultiEdit), keeping the hooks already there. After that the panel
+keeps the hook file current by itself: when a new version of the mod changes
+it, the copy on the machine is replaced (settings stay as they are). The hook writes the
+task on the terminal as Herdr labels (`nr.todo`, `nr.task`, `nr.session`,
+`nr.transcript`), so every Herdr client sees it. It never blocks the agent.
+Without the hook the panel still goes by the branch.
 
 ## Commands
 

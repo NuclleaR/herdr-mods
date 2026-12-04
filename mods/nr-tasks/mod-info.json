@@ -1,0 +1,11 @@
+{
+  "description": "Side panel with the task list of the agent in the focused terminal: doc/<task>/TODO*.md or SpecKit's specs/<feature>/tasks.md, linked by a Claude Code hook (Set up)",
+  "order": 35,
+  "icons": ["tasks.svg"],
+  "panel": {
+    "id": "tasks",
+    "label": "Tasks",
+    "icon": "tasks.svg",
+    "when": null
+  }
+}

@@ -32,6 +32,9 @@ Not published on herdr.dev (no `herdr-mod` topic).
   (`patches/` + `lib/`), `index.json`, `install.sh`, `hm`; built by GitHub
   Actions on a `v*` tag. First tag `v0.1.0`.
 - dotenv installs the mods on its machines.
+- Icons and marks are emoji wherever an emoji can stand in; an SVG only where
+  it can't (a spinner that turns, a shape no emoji has). Decided 2026-12-04;
+  the older mods' SVGs are converted in a follow-up.
 - A Herdr update may break the `nr-tabs` / `nr-files` patches: the rebuild then
   keeps the previous build and says so. Accepted.
 
@@ -48,6 +51,7 @@ Not published on herdr.dev (no `herdr-mod` topic).
 | `nr-branches` | new: Alt+S branch switcher; reuses `nr-prs`' open-branch logic (`lib/worktree.js`) and quick-open's matcher (`lib/fuzzy.js`) |
 | `nr-ports` | new: listening dev servers and containers by space. A server is a runtime process (node, bun, deno, python, ruby, java, php): Claude Code and VS Code also listen from project folders, so the folder alone can't tell. Opened by the machine's address, not a tunnel |
 | `nr-links` | split from `nr-prs`: Ctrl+click link handler, `nr-links.json`, Links button and palette command |
+| `nr-tasks` | new (2026-12-04): the task list of the focused terminal's agent, `doc/<task>/TODO*.md` or SpecKit `specs/<feature>/tasks.md`; a Claude Code hook (`nr-task.sh`, put on a machine by the panel's Set up) labels the terminal with the list its session wrote (`hc label`), else the branch names the task. Design: `docs/superpowers/specs/2026-12-04-session-tasks-design.md` |
 | `nr-worktrees` | `my-worktrees` |
 | `nr-just` | `my-just` |
 | `nr-docker` | `my-docker`, plus podman and logs (a terminal tab runs the CLI through `toolArgv`, the same PATH lookup as `execTool`) |
