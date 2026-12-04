@@ -577,6 +577,11 @@ cmd_links() {
 cmd_apply() {
     [[ -f "$HERDR_HOME/layouts/nr-layout.json" ]] || die "No nr-layout yet, install a mod first: hm add <mod>"
     local out
+    # Already shown: switching to it again loads nothing, so go to main and back,
+    # which loads the mods again (a changed mod in `hm dev` shows at once).
+    if herdr-app status 2>/dev/null | jq -e '.layout == "nr-layout"' >/dev/null 2>&1; then
+        out="$(herdr-app do layout.switch --name main 2>&1)" || { printf '%s\n' "$out" >&2; die "Could not reload nr-layout"; }
+    fi
     out="$(herdr-app do layout.switch --name nr-layout 2>&1)" || { printf '%s\n' "$out" >&2; die "Could not switch to nr-layout"; }
     ok "Switched to nr-layout"
 }

@@ -54,6 +54,7 @@ Not published on herdr.dev (no `herdr-mod` topic).
 | `nr-ports` | new: listening dev servers and containers by space. A server is a runtime process (node, bun, deno, python, ruby, java, php): Claude Code and VS Code also listen from project folders, so the folder alone can't tell. Opened by the machine's address, not a tunnel |
 | `nr-links` | split from `nr-prs`: Ctrl+click link handler, `nr-links.json`, Links button and palette command |
 | `nr-tasks` | new (2026-12-04): the task list of the focused terminal's agent, `doc/<task>/TODO*.md` or SpecKit `specs/<feature>/tasks.md`; a Claude Code hook (`nr-task.sh`, put on a machine by the panel's Set up) labels the terminal with the list its session wrote (`hc label`), else the branch names the task. Design: `docs/superpowers/specs/2026-12-04-session-tasks-design.md` |
+| `nr-timeline` | new (2026-12-04): the prompts of the focused terminal's Claude Code session; a click opens a card with the prompt and the agent's reply. The transcript is found from the terminal's foreground pid (`hc get`) and `~/.claude/sessions/<pid>.json`, no hook, and only its new tail is read. It does not scroll the terminal: Claude Code runs on the alternate screen, where Herdr has no history. Design: `docs/superpowers/specs/2026-12-04-timeline-design.md` |
 | `nr-worktrees` | `my-worktrees` |
 | `nr-just` | `my-just` |
 | `nr-docker` | `my-docker`, plus podman and logs (a terminal tab runs the CLI through `toolArgv`, the same PATH lookup as `execTool`) |

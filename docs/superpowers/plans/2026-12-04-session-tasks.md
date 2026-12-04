@@ -89,7 +89,7 @@
 
 ## Deviations
 
-- Steps render inline Markdown (code spans, no `**`/`__`), indented continuation lines join their step, and words wrap one by one (user review).
+- Steps render inline Markdown (code spans, no `**`/`__`), indented continuation lines join their step, and words wrap one by one (user review). Later the step text became a selectable `TextView.markdown`: the word-by-word divs could not be selected or copied (user, 2026-12-04).
 - Step colours come from the theme, softened but kept at WCAG AA 4.5:1 (`colors.js`); ✅/⬜ emoji instead of ☑/☐ (emoji-over-SVG rule).
 - Set up is a link in the task line when a task is found; the box shows only with no task.
 - A refresh reuses the task and hook check while terminal, `nr.task` label and (for a branch guess) branch are the same; a timer tick is skipped while a load runs.

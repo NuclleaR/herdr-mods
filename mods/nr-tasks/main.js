@@ -4,8 +4,8 @@
 // doc/<task>/TODO*.md and SpecKit's specs/<feature>/tasks.md, read on the
 // terminal's machine. Set up puts the hook on that machine.
 import { View, div, svg } from "gpui-kit";
-import { h_flex, v_flex } from "gpui-base";
-import { props, theme, settings, focused, terminals, panes, exec, readTextFile, appHome, run, checking } from "herdr";
+import { h_flex, v_flex, TextView } from "gpui-base";
+import { props, theme, focused, terminals, panes, exec, readTextFile, appHome, run, checking } from "herdr";
 import { parseTasks, inlineParts, taskId, taskFolder, taskFiles, stillKnown } from "./tasks.js";
 
 const plain = (text) => inlineParts(text).map((p) => p.text).join("");
@@ -152,16 +152,15 @@ export default class Tasks extends View {
     run("tab.new", { name: file.name, mod: "nr-preview", props: { file: file.path, on: this.data?.on ?? null, cwd: this.data?.task?.root ?? null, line: null, terminal: this.address } });
   }
 
-  step(s, t) {
+  // The text is a TextView, so it can be selected and copied; it renders the
+  // step's Markdown and wraps between words by itself.
+  step(s, t, key) {
     return h_flex().gap(6).items_start().pl(8 + s.depth * 14).pr(8).py(2).min_w(0)
       .text_color(s.done ? stepColors(t).done : stepColors(t).open)
       .child(div().flex_none().w(18).child(s.done ? "✅" : "⬜"))
       .when(Boolean(s.id), (e) => e.child(div().flex_none().text_size(11).text_color(t.dim).child(s.id)))
       .children(s.tags.map((tag) => div().flex_none().px(4).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted).child(tag)))
-      // Word by word, so a line breaks between words, not before a whole run of text.
-      .child(h_flex().flex_1().min_w(0).flex_wrap().items_center().children(inlineParts(s.text).flatMap((p) => p.code
-        ? [div().px(3).rounded(3).bg(t.raised).font_family(settings().font_family).text_size(11.5).child(p.text)]
-        : p.text.split(/(?<=\s)/).filter(Boolean).map((w) => div().whitespace_nowrap().child(w)))));
+      .child(div().flex_1().min_w(0).child(TextView.markdown(`tasks-step-${key}`, s.text).selectable(true).raw_html(false)));
   }
 
   group(file, g, i, t) {
@@ -177,7 +176,7 @@ export default class Tasks extends View {
           .child(div().flex_1().min_w(0).truncate().text_size(12).font_medium().child(g.heading ? plain(g.heading) : "Steps"))
           .child(div().flex_none().text_size(11).text_color(g.done === g.total ? t.ansi2 : t.muted).child(`${g.done}/${g.total}`)))
         .child(div().h(4).w_full().rounded(2).bg(t.raised).child(div().h_full().rounded(2).bg(g.done === g.total ? t.ansi2 : t.accent).w(`${pct}%`))))
-      .when(open, (e) => e.children(g.steps.map((s) => this.step(s, t))));
+      .when(open, (e) => e.children(g.steps.map((s, j) => this.step(s, t, `${key}#${j}`))));
   }
 
   file(f, t, many) {

@@ -1,0 +1,12 @@
+{
+  "description": "Side panel with the prompts of the Claude Code session in the focused terminal; a click scrolls the terminal to the prompt",
+  "order": 36,
+  "programs": ["jq"],
+  "icons": ["timeline.svg"],
+  "panel": {
+    "id": "timeline",
+    "label": "Timeline",
+    "icon": "timeline.svg",
+    "when": null
+  }
+}

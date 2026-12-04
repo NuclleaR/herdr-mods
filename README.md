@@ -44,6 +44,7 @@ to Herdr's usual opener.
 |---|---|---|
 | `preview` | Ctrl+click a file path in a terminal: it opens read-only in a new tab, Markdown as a document; find, copy, send the selection to the agent | |
 | `tasks` | Side panel with the task list of the agent in the focused terminal (`doc/<task>/TODO*.md` or SpecKit's `specs/<feature>/tasks.md`), grouped by heading with progress; see below | `jq` and `hc` where the agents run, for Set up |
+| `timeline` | Side panel with your prompts in the Claude Code session of the focused terminal, newest first (number, time, `working`/`done`); a click opens the prompt's card with the whole prompt and the agent's reply as selectable Markdown, Esc closes it. Finds the session by itself, no hook; reads only what the transcript gained | `jq` and `hc` where the agent runs |
 | `quick-open` | Alt+F: VS Code-style Go to file popup with a preview; Enter opens your text editor, Ctrl+Enter VS Code | `rg` |
 | `branches` | Alt+S or "Switch branch" in the command palette: fuzzy-find a local or origin branch; Enter goes to the space of its worktree, or makes a new worktree and space | `git` |
 | `files-edit` | An Edit button in the Files panel preview: opens the file in your text editor | |
@@ -98,7 +99,8 @@ and `main` layout: `hm` builds them as
 only the installed mods in them. `changes` is a fork of Herdr's Changes panel
 kept in this repo; `nr-layout` shows it in place of the shipped one, and a
 Herdr update does not change it. `hm rebuild` writes these files; `hm apply`
-only switches the window to `nr-layout` and builds nothing. Run `hm apply` when
+only switches the window to `nr-layout` and builds nothing (when it shows already,
+it switches away and back, which loads the mods again). Run `hm apply` when
 the window shows another layout, e.g. after the first `hm add` (it says so).
 `hm add`, `rm`, `update` and `dev` rebuild by themselves. After a Herdr update run
 `hm rebuild` (the tab bar says so when Herdr's files changed); if a patch no
@@ -166,11 +168,12 @@ shipped mod whose block in `nr-layout` this one takes).
 hm dev ~/dev/herdr-mods     # symlinks the mods, links ~/.local/bin/hm to cli/hm
 ```
 
-A change to a mod reaches Herdr after a layout switch and back, or a restart.
-A change to `patches/` or a `mod-info.json` needs `hm rebuild`.
+A change to a mod reaches Herdr after a layout switch and back (`hm apply`, or
+`just reload`, which also shows Herdr's errors), or a restart. A change to `patches/` or a `mod-info.json` needs `hm rebuild`
+(`just rebuild` also reloads).
 
-Tests: `node --test mods/*/*.test.mjs` (the parts that import
-nothing from Herdr), then `herdr-app check ~/.config/herdr-app/mods/<mod>`.
+Tests: `just test` (`node --test mods/*/*.test.mjs`, the parts that import
+nothing from Herdr), then `just check <mod>` (`herdr-app check`).
 
 ## Releasing
 
