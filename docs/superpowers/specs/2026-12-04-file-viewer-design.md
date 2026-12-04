@@ -61,8 +61,16 @@ into a team chat.
 - Header: file name, folder (dim), search field with "n/m", and buttons
   **Doc/Code** (Markdown only), **Copy**, **→ Agent** (while the source
   terminal is alive), **Edit** (`lib/editor.js`, in a new tab).
-- Code mode: `EditorState` readonly; the clicked line is selected after the
-  first frame. Search selects the match in the editor.
+- Code mode: `EditorState` readonly; after the first frame the cursor goes to
+  the clicked line's start, nothing selected, and the line sits mid-view.
+  Search selects the match and brings it mid-view too. The editor has no
+  scroll call and only scrolls a selection into sight, so the line half a view
+  below is selected first, then the target (a selection shows only while the
+  editor has focus, so during typing in Find only the bold line number marks it).
+- Ctrl/Cmd+F focuses Find. The focused editor binds the chord itself and takes
+  it before any key_down handler, so the viewer binds it with `cx.bind_keys` in
+  the contexts `NrPreview`, `NrPreview > Input` and `NrPreview > Editor` to its
+  own action `nr-preview-find`. New bindings need a Herdr restart to take hold.
 - Doc mode: `TextView.markdown` selectable; matches are highlighted with
   `highlight_range`, the current one stronger. A TextView can't be scrolled
   to an offset, so a Markdown file clicked with a line opens in Code mode.

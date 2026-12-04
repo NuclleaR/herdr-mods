@@ -12,6 +12,7 @@ import {
 
 // As Herdr's Files preview: past this the text is cut and says so.
 const MOST = 400000;
+let keysBound = false;
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", cjs: "js", toml: "yaml", jsonc: "json", svelte: "html", vue: "html", md: "markdown", mdx: "markdown" };
 
 export default class Viewer extends View {
@@ -29,8 +30,17 @@ export default class Viewer extends View {
     this.copied = false;
     this.handle = cx.focus_handle();
     this.find = InputState.new({ placeholder: "Find" });
-    this.find.on("change", (_e, cx) => { this.search(); cx.notify(); });
+    this.find.on("change", (_e, cx) => { this.search(cx); cx.notify(); });
     this.find.on("submit", (e, cx) => { this.step(Boolean(e.shift), cx); cx.notify(); });
+    // Ctrl+F as a key binding: the focused editor binds the chord to its own search
+    // (context "Input" or "Editor"), so a binding in the viewer alone loses. One
+    // inside the editor's context, under NrPreview, is as deep and added later, so
+    // it wins there and nowhere else; its action bubbles up to the viewer.
+    if (!keysBound) {
+      cx.bind_keys(["ctrl-f", "cmd-f"].flatMap((keystroke) =>
+        ["NrPreview", "NrPreview > Input", "NrPreview > Editor"].map((context) => ({ keystroke, action: "nr-preview-find", context }))));
+      keysBound = true;
+    }
     if (checking() || !this.p.file) { this.note = "No file"; return; }
     cx.spawn(async (cx) => { await this.load(cx); cx.notify(); });
   }
@@ -54,7 +64,9 @@ export default class Viewer extends View {
     if (this.text === null) { this.note = `${tries[tries.length - 1]} is not a file${on ? ` on ${on}` : ""}`; return; }
     // A TextView can't be scrolled to a line: a Markdown file clicked at a line opens as source.
     this.doc = isMarkdown(this.path) && !line;
-    if (!this.doc) this.showCode(line ? lineRange(this.text, line) : null, cx);
+    // The cursor at the line's start, nothing selected: the line is only brought mid-view.
+    const at = (r) => ({ start: r.start, end: r.start });
+    if (!this.doc) this.showCode(line ? at(lineRange(this.text, line)) : null, cx);
   }
 
   makeCode() {
@@ -72,7 +84,17 @@ export default class Viewer extends View {
   showCode(range, cx) {
     this.doc = false;
     this.makeCode();
-    if (range) cx.timer.after(50, () => { this.code?.set_selected_range(range); this.code?.focus(); });
+    if (range) cx.timer.after(50, (cx) => this.reveal(range, cx, true));
+  }
+
+  // Selects a range with its line mid-view. The editor only scrolls a selection
+  // into sight, so the line half a view below goes first, then the range.
+  // this.rows: the view's height in lines, measured by render.
+  reveal(range, cx, focus = false) {
+    const below = lineRange(this.text, lineOf(this.text, range.start) + Math.max(1, Math.floor((this.rows ?? 30) / 2))).start;
+    this.code?.set_selected_range({ start: below, end: below });
+    // Focus after the final range: an editor without focus doesn't paint its selection.
+    cx.timer.after(30, (cx) => { this.code?.set_selected_range(range); if (focus) this.code?.focus(); cx.notify(); });
   }
 
   close() { this.code?.release(); this.code = null; }
@@ -129,11 +151,11 @@ export default class Viewer extends View {
     }).catch((error) => notify({ title: "Could not open the editor", body: `${error}`, level: "error" }));
   }
 
-  search() {
+  search(cx) {
     this.found = this.text === null ? [] : matches(this.text, this.find.value());
     const from = !this.doc && this.code ? this.code.selected_range().start : 0;
     this.at = nextMatch(this.found, from);
-    if (this.at >= 0 && !this.doc) this.code?.set_selected_range(this.found[this.at]);
+    if (this.at >= 0 && !this.doc && cx) this.reveal(this.found[this.at], cx);
   }
 
   // Enter and Shift+Enter in the find field. A document can't scroll to a match,
@@ -142,7 +164,7 @@ export default class Viewer extends View {
     if (!this.found.length) return;
     if (this.doc) { this.showCode(this.found[this.at], cx); return; }
     this.at = (this.at + (back ? -1 : 1) + this.found.length) % this.found.length;
-    this.code?.set_selected_range(this.found[this.at]);
+    this.reveal(this.found[this.at], cx);
   }
 
   button(id, label, action, t, on = false) {
@@ -166,11 +188,14 @@ export default class Viewer extends View {
 
   render() {
     const t = theme(), md = this.path && isMarkdown(this.path), alive = this.terminalAlive();
+    // About the code view's height in lines: the window less the tab bar and toolbar.
+    this.rows = Math.floor((window.viewport_size().height - 120) / window.line_height());
     const name = this.path ?? this.p.file ?? "";
     const dir = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
     const folder = dir === this.p.cwd?.replace(/\/+$/, "") ? "" : relative(dir, this.p.cwd);
     const count = this.find.value() ? (this.found.length ? `${this.at + 1}/${this.found.length}` : "0") : "";
-    return v_flex().id("viewer").track_focus(this.handle).size_full().min_h(0).bg(t.background).text_color(t.foreground).text_size(13)
+    return v_flex().id("viewer").track_focus(this.handle).key_context("NrPreview")
+      .on_action("nr-preview-find", (_e, cx) => { this.find.focus(); cx.notify(); }).size_full().min_h(0).bg(t.background).text_color(t.foreground).text_size(13)
       .on_key_down((e, cx) => {
         if (e.keystroke === "ctrl-f" || e.keystroke === "cmd-f") { this.find.focus(); cx.stop_propagation(); }
         else if (e.key === "escape" && this.find.value()) { this.find.set_value(""); this.search(); this.code?.focus(); cx.stop_propagation(); cx.notify(); }
