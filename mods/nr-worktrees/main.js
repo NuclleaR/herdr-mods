@@ -10,7 +10,7 @@ import {
   countChanges, currentWorktree, defaultBase, deleteDecision, mergeState, parseWorktrees, strayCommits,
 } from "./git.js";
 import { fetchMergeRequests } from "./forge.js";
-import { openSpace, othersIn, spaceOf } from "./spaces.js";
+import { openSpace, othersIn, places, spaceOf } from "./spaces.js";
 
 const REFRESH_MS = 120000;
 const FETCH_TIMEOUT = 30000;
@@ -257,7 +257,7 @@ export default class MyWorktrees extends View {
     const kind = { ok: t.ansi2, warn: t.blocked, muted: t.dim };
     const chip = (text, color) => div().flex_none().px(4).rounded(4).border_1().border_color(t.border)
       .text_size(10).text_color(color).child(text);
-    const space = spaceOf(wt.path, this.worktrees, this.repo.on);
+    const space = spaceOf(wt.path, this.worktrees, this.repo.on, this.where);
     const changes = this.changes.get(wt.path) ?? 0;
 
     const head = v_flex().id(`wt-open-${wt.path}`).gap(3).min_w(0)
@@ -311,6 +311,7 @@ export default class MyWorktrees extends View {
       this.refresh(cx);
     }
     const current = currentWorktree(this.worktrees, focusedCwd());
+    this.where = places(this.repo?.on ?? null); // read once for every row's spaceOf
     const error = this.actionError || this.error;
     // bare: drawn flat on the sheet, as Herdr's own panels since 0.1.20
     const bare = props()?.bare === true;

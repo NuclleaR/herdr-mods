@@ -11,21 +11,25 @@ function within(at, path, all) {
 }
 
 // Where a space is now: its first terminal's live folder, else where it was made.
-function place(space) {
+function place(space, all) {
   const tabs = new Set(space.tabs.map((t) => t.id));
-  return panes().find((p) => tabs.has(p.tab) && p.cwd)?.cwd || space.folder || null;
+  return all.find((p) => tabs.has(p.tab) && p.cwd)?.cwd || space.folder || null;
 }
 
 const onMachine = (space, on) => (space.machine ?? null) === (on ?? null);
 
+// The spaces on a machine and where each is, read from Herdr once. A render asks
+// spaceOf for every row: reading spaces() and panes() per row and per space made
+// a long list run past Herdr's render time and get interrupted.
+export function places(on) {
+  const all = panes();
+  return spaces().filter((space) => onMachine(space, on)).map((space) => ({ space, at: place(space, all) }));
+}
+
 // The space showing a worktree. The deepest worktree wins: a linked worktree can
 // sit inside the main one, and a space in there is not showing the main one.
-export function spaceOf(path, all, on) {
-  return spaces().find((space) => {
-    if (!onMachine(space, on)) return false;
-    const at = place(space);
-    return Boolean(at) && within(at, path, all);
-  });
+export function spaceOf(path, all, on, where = places(on)) {
+  return where.find(({ at }) => Boolean(at) && within(at, path, all))?.space;
 }
 
 // Terminals inside a worktree in other spaces than `spaceId`, which a delete closes:
