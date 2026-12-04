@@ -1,4 +1,4 @@
-// node --test mods/nr-micro/text.test.mjs
+// node --test mods/nr-preview/text.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
 import {

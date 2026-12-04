@@ -39,7 +39,7 @@ Not published on herdr.dev (no `herdr-mod` topic).
 
 | name | was |
 |---|---|
-| `nr-micro` | `open-in-micro`; since 2026-12-03 a Ctrl+click shows the file instead of editing it; since 2026-12-04 in its own read-only viewer (`main.js`, a mod tab: `tab.new {mod, props}`), not bat in a terminal, whose selection was awkward. Design: `docs/superpowers/specs/2026-12-04-file-viewer-design.md` |
+| `nr-preview` | `nr-micro` until 2026-12-04, before that `open-in-micro`; since 2026-12-03 a Ctrl+click shows the file instead of editing it; since 2026-12-04 in its own read-only viewer (`main.js`, a mod tab: `tab.new {mod, props}`), not bat in a terminal, whose selection was awkward. Design: `docs/superpowers/specs/2026-12-04-file-viewer-design.md` |
 | `nr-quick-open` | `my-quick-open` |
 | `nr-files-edit` | `my-files` patch |
 | `nr-changes` | new: fork of Herdr's Changes with stage, unstage, discard, Edit |

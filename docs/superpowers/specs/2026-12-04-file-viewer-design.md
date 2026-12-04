@@ -46,11 +46,12 @@ into a team chat.
 
 ## Design
 
-- `nr-micro` stays the mod (`hm add micro`); renaming it is left for later.
-  It gets a `main.js` (the view) beside `link.js`.
+- The mod `nr-micro` is renamed `nr-preview` (`hm add preview`), since it no
+  longer has anything to do with micro (one install, switched by hand: no
+  migration in `hm`). It gets a `main.js` (the view) beside `link.js`.
 - `link.js` finds the file as now (the clicked path, then without trailing
   punctuation; a local file must be a text file) and runs
-  `tab.new {name, mod: "nr-micro", props: {file, on, line, terminal}}`.
+  `tab.new {name, mod: "nr-preview", props: {file, on, line, terminal}}`.
   `on` is the source's machine (null here), `terminal` the clicked terminal.
   A remote path may be relative: the view joins it to the source's folder
   (`props.cwd`) and tries it without trailing punctuation too.

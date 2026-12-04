@@ -1,6 +1,5 @@
 {
   "description": "Ctrl+click a file path in a terminal: it opens read-only in a new tab, Markdown as a document; select, search, copy or send to the agent",
-  "was": "open-in-micro",
   "lib": [
     "editor.js"
   ],

@@ -31,7 +31,7 @@ export async function handleLink(click) {
   try {
     run("tab.new", {
       name: file.split("/").pop(),
-      mod: "nr-micro",
+      mod: "nr-preview",
       props: {
         file,
         on: link.path ? null : source.machine,

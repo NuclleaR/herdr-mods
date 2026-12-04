@@ -5,10 +5,10 @@ the `hm` CLI.
 
 ```bash
 curl -fsSL https://github.com/NuclleaR/herdr-mods/releases/latest/download/install.sh | bash
-hm add quick-open micro
+hm add quick-open preview
 ```
 
-Or both at once: `… | bash -s -- quick-open micro`. Linux and macOS only. Needs
+Or both at once: `… | bash -s -- quick-open preview`. Linux and macOS only. Needs
 `curl`, `jq`, `tar` and `herdr-app`; `hm` goes to `~/.local/bin`.
 
 Files open in your text editor: `$VISUAL` or `$EDITOR` (from your login shell
@@ -17,7 +17,7 @@ system's default app for text files opens them (`open -t` on macOS, `xdg-open`
 on Linux); a file in a remote space opens in the first of `micro`, `nano`,
 `vim`, `vi` on that machine.
 
-Ctrl+click on a file path in a terminal (`micro`) does not edit: it opens the
+Ctrl+click on a file path in a terminal (`preview`) does not edit: it opens the
 file read-only in a new tab, in Herdr's own code view (syntax colours, line
 numbers, selection, Ctrl+C). `file:12` puts the cursor on line 12. Markdown
 opens as a document; **Code** shows its source, **Doc** goes back. In the
@@ -42,7 +42,7 @@ to Herdr's usual opener.
 
 | mod | what it does | needs |
 |---|---|---|
-| `micro` | Ctrl+click a file path in a terminal: it opens read-only in a new tab, Markdown as a document; find, copy, send the selection to the agent | |
+| `preview` | Ctrl+click a file path in a terminal: it opens read-only in a new tab, Markdown as a document; find, copy, send the selection to the agent | |
 | `quick-open` | Alt+F: VS Code-style Go to file popup with a preview; Enter opens your text editor, Ctrl+Enter VS Code | `rg` |
 | `branches` | Alt+S or "Switch branch" in the command palette: fuzzy-find a local or origin branch; Enter goes to the space of its worktree, or makes a new worktree and space | `git` |
 | `files-edit` | An Edit button in the Files panel preview: opens the file in your text editor | |

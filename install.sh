@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Bootstrap: puts the hm CLI into ~/.local/bin, then adds the mods named, if any.
 #   curl -fsSL https://github.com/NuclleaR/herdr-mods/releases/latest/download/install.sh | bash
-#   curl -fsSL …/install.sh | bash -s -- quick-open micro
+#   curl -fsSL …/install.sh | bash -s -- quick-open preview
 set -euo pipefail
 
 RELEASES="${HM_RELEASES:-https://github.com/NuclleaR/herdr-mods/releases}"
