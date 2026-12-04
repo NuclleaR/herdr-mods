@@ -6,7 +6,7 @@
 // apart. Containers come from docker/podman's published ports.
 //
 // ↗ opens http://<machine>:<port> (localhost for this computer) in the browser
-// nr-links.json picks; ⎘ copies that URL; ✕ stops the server (SIGTERM), after a
+// nr-links.json picks; 📋 copies that URL; 🛑 stops the server (SIGTERM), after a
 // confirmation in the row. A server that listens on 127.0.0.1 only can't be
 // reached by the machine's address: on another machine it is marked
 // "localhost only" and has no ↗.
@@ -262,8 +262,8 @@ export default class Ports extends View {
     } else {
       actions = [
         ...(this.reachable(row) ? [this.action(`${id}-open`, "↗ open", t, () => openUrl(this.url(row)))] : []),
-        this.action(`${id}-copy`, this.copied === id ? "copied" : "⎘ copy", t, (cx) => this.copy(row, cx)),
-        ...(row.kind === "server" ? [this.action(`${id}-kill`, "✕ stop", t, () => { this.confirm = id; }, true)] : []),
+        this.action(`${id}-copy`, this.copied === id ? "✅ copied" : "📋 copy", t, (cx) => this.copy(row, cx)),
+        ...(row.kind === "server" ? [this.action(`${id}-kill`, "🛑 stop", t, () => { this.confirm = id; }, true)] : []),
       ];
     }
 

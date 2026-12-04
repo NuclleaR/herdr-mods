@@ -3,7 +3,7 @@
 // machine, filters them fuzzily as you type and previews the selected one
 // (Markdown rendered, anything else as highlighted source).
 // ↑/↓ pick, Enter opens in the text editor (split below), Ctrl+Enter in VS Code, Esc closes.
-import { View, div, svg } from "gpui-kit";
+import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Editor, EditorState, TextView } from "gpui-base";
 import { checking, closeOverlay, focused, notify, panes, props, readTextFile, settings, spaces, theme } from "herdr";
 import { openInEditor } from "./editor.js";
@@ -197,7 +197,7 @@ export default class QuickOpen extends View {
         .child(div().id("quick-open-esc").px(6).py(2).rounded(5).text_size(11).text_color(t.dim).cursor_pointer()
           .hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.close()).child("Esc")))
       .child(h_flex().h(36).flex_none().px(10).gap(8).items_center().rounded(9).border_1().border_color(t.accent).bg(t.background)
-        .child(svg("mods/workspace-chrome/search.svg").size(15).text_color(t.dim))
+        .child(div().flex_none().text_size(13).child("🔍"))
         .child(Input.new(this.input).flex_1().h_full().text_size(12.8).text_color(t.foreground))
         .child(div().flex_none().text_size(11).text_color(this.error ? t.blocked : t.dim).child(status)))
       // A popup takes the height of its content, so the body needs its own

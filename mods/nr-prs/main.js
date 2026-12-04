@@ -245,19 +245,15 @@ export default class MyPrs extends View {
         .when(Boolean(mr.ci), (e) => e.child(div().flex_none().size(8).rounded(4).bg(ciColor[mr.ci])))
         .when(Boolean(mr.status), (e) => e.child(div().text_color(statusColor[mr.status.kind]).child(mr.status.text)))
         .when(mr.approved, (e) => e.child(h_flex().items_center().gap(3).text_color(t.ansi2)
-          .child(svg("mods/nr-tabs/approved.svg").size(12).text_color(t.ansi2))
+          .child(div().text_size(11).child("✅"))
           .child("Approved")))
         .child(h_flex()
         .child(action("mr-branch")
           .on_click((_e, cx) => this.copy(mr, "branch", mr.branch, cx))
-          .child(this.copied === `branch-${mr.id}`
-            ? svg("mods/workspace-chrome/check.svg").size(14).text_color(t.ansi2)
-            : svg("mods/nr-tabs/branch.svg").size(13)))
+          .child(this.copied === `branch-${mr.id}` ? "✅" : svg("mods/nr-tabs/branch.svg").size(13)))
         .child(action("mr-copy")
           .on_click((_e, cx) => this.copy(mr, "link", mr.url, cx))
-          .child(this.copied === `link-${mr.id}`
-            ? svg("mods/workspace-chrome/check.svg").size(14).text_color(t.ansi2)
-            : svg("mods/nr-tabs/copy.svg").size(13)))
+          .child(this.copied === `link-${mr.id}` ? "✅" : "📋"))
         .child(action("mr-browser")
           .on_click(() => { openUrl(mr.url).catch(() => {}); })
           .child(this.opening === mr.id

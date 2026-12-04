@@ -32,9 +32,11 @@ Not published on herdr.dev (no `herdr-mod` topic).
   (`patches/` + `lib/`), `index.json`, `install.sh`, `hm`; built by GitHub
   Actions on a `v*` tag. First tag `v0.1.0`.
 - dotenv installs the mods on its machines.
-- Icons and marks are emoji wherever an emoji can stand in; an SVG only where
-  it can't (a spinner that turns, a shape no emoji has). Decided 2026-12-04;
-  the older mods' SVGs are converted in a follow-up.
+- Icons and marks inside panels and popups are emoji wherever an emoji can
+  stand in; an SVG only where it can't (a spinner that turns, a shape no emoji
+  has). The tab-bar buttons of the panels stay SVG: emoji look wrong in that
+  row. Decided 2026-12-04; nr-prs (✅ 📋; the branch icon stays SVG and open stays ↗, the user's call), Ports (📋 ✅ 🛑) and the search fields of the
+  branch switcher and quick open (🔍) were converted then.
 - A Herdr update may break the `nr-tabs` / `nr-files` patches: the rebuild then
   keeps the previous build and says so. Accepted.
 

@@ -13,9 +13,7 @@
   "order": 10,
   "icons": [
     "merge-request.svg",
-    "approved.svg",
-    "branch.svg",
-    "copy.svg"
+    "branch.svg"
   ],
   "panel": {
     "id": "merge-requests",
