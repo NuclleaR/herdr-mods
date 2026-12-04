@@ -1,5 +1,7 @@
 {
-  "description": "Side panel with the prompts of the Claude Code session in the focused terminal; a click scrolls the terminal to the prompt",
+  "description": "Side panel with the prompts of the Claude Code session in the focused terminal; a click opens a card with the prompt and the agent's reply",
+  "title": "Timeline",
+  "lib": ["settings.js", "poll.js"],
   "order": 36,
   "programs": ["jq"],
   "icons": ["timeline.svg"],
@@ -8,5 +10,9 @@
     "label": "Timeline",
     "icon": "timeline.svg",
     "when": null
-  }
+  },
+  "settings": [
+    { "key": "refresh_open", "label": "Refresh while open (0 = off)", "description": "How often the panel reads new prompts while you see it. Opening it still reads them once.", "kind": "number", "unit": "s", "default": 3, "min": 0, "max": 60 },
+    { "key": "refresh_hidden", "label": "Refresh while hidden (0 = off)", "description": "How often it reads them while the panel is closed. Opening the panel always reads them at once.", "kind": "number", "unit": "s", "default": 0, "min": 0, "max": 600 }
+  ]
 }

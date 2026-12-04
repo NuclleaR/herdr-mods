@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Mod settings",
+  "overlay": { "kind": "dialog", "width": 760, "height": 520 },
+  "palette": [
+    { "title": "Mod settings", "command": "mod.open", "args": { "name": "nr-settings" }, "words": "settings config preferences options mods nr" }
+  ]
+}

@@ -1,10 +1,12 @@
 {
-  "description": "Alt+F: VS Code-style Go to file popup with a preview; Enter opens the text editor, Ctrl+Enter VS Code",
+  "description": "Alt+F: VS Code-style Go to file popup with a preview; Enter shows the file read-only (preview's viewer), Edit opens the text editor, Ctrl+Enter VS Code",
+  "title": "Quick open",
   "was": "my-quick-open",
   "lib": [
     "editor.js",
     "exec-tool.js",
-    "fuzzy.js"
+    "fuzzy.js",
+    "settings.js"
   ],
   "programs": [
     "rg"
@@ -13,5 +15,9 @@
     "global": {
       "alt-f": "mod.open:nr-quick-open"
     }
-  }
+  },
+  "settings": [
+    { "key": "hotkey", "label": "Hotkey", "description": "Opens Go to file. Saved in Herdr's keys.json.", "kind": "key", "section": "global", "default": "alt-f", "binds": "mod.open:nr-quick-open" },
+    { "key": "rows", "label": "Files listed", "description": "Most matching files the popup lists; the count line still says how many matched.", "kind": "number", "default": 200, "min": 50, "max": 2000 }
+  ]
 }

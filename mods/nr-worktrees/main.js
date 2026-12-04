@@ -11,9 +11,9 @@ import {
 } from "./git.js";
 import { fetchMergeRequests } from "./forge.js";
 import { openSpace, othersIn, places, spaceOf } from "./spaces.js";
-
-const REFRESH_MS = 120000;
-const FETCH_TIMEOUT = 30000;
+import { KEY, readSetting } from "./settings.js";
+import { TICK, due } from "./poll.js";
+import { MOD, REFRESH, FETCH_TIMEOUT } from "./settings-spec.js";
 
 // The focused terminal's folder: which worktree is the current one.
 function focusedCwd() {
@@ -43,7 +43,7 @@ const runTool = (tool, args) => execTool(tool, args);
 async function fetchBase(common, on, base) {
   try {
     await execTool("git", ["-c", "core.sshCommand=ssh -o BatchMode=yes", "fetch", "--quiet", "origin", base.slice("origin/".length)],
-      { cwd: common, on, timeout: FETCH_TIMEOUT });
+      { cwd: common, on, timeout: readSetting(shared(KEY), MOD, FETCH_TIMEOUT) * 1000 });
   } catch {}
 }
 
@@ -65,7 +65,15 @@ export default class MyWorktrees extends View {
     this.busy = null;
     // `herdr-app check` runs init for real and would leave the timer stranded
     if (checking()) return;
-    cx.timer.every(REFRESH_MS, (cx) => { this.refresh(cx); cx.notify(); });
+    // The interval follows Mod settings: read on every tick
+    this.last = Date.now();
+    cx.timer.every(TICK, (cx) => {
+      const now = Date.now();
+      if (!due(now, this.last, readSetting(shared(KEY), MOD, REFRESH))) return;
+      this.last = now;
+      this.refresh(cx);
+      cx.notify();
+    });
   }
 
   reset(repo) {

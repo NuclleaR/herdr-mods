@@ -1,7 +1,50 @@
 // node --test mods/nr-tasks/tasks.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseTasks, inlineParts, taskId, taskFolder, isTaskPath, taskFiles, stillKnown } from "./tasks.js";
+import { parseTasks, inlineParts, taskId, taskFolder, isTaskPath, isPlanPath, taskFiles, stillKnown } from "./tasks.js";
+
+test("isPlanPath: superpowers plans only", () => {
+  assert.equal(isPlanPath("/r/docs/superpowers/plans/2026-12-04-x.md"), true);
+  assert.equal(isPlanPath("/r/docs/superpowers/specs/x.md"), false);
+  assert.equal(isPlanPath("/r/docs/superpowers/plans/sub/x.md"), false);
+  assert.equal(isTaskPath("/r/docs/superpowers/plans/2026-12-04-x.md"), true);
+});
+
+test("parseTasks: a superpowers plan groups by ### Task", () => {
+  const plan = [
+    "# Mod settings Implementation Plan",
+    "## Phase 0: preparation",
+    "### Task 0.1: `lib/settings.js`",
+    "- [x] **Step 1: Write the failing tests**",
+    "- [ ] **Step 2: Run, expect FAIL**",
+    "## Phase 1: Tasks",
+    "### Task 1.1: superpowers plans",
+    "- [ ] **Step 1: Failing tests**",
+  ].join("\n");
+  const r = parseTasks(plan, 3);
+  assert.equal(r.title, "Mod settings Implementation Plan");
+  assert.deepEqual(r.groups.map((g) => g.heading), ["Task 0.1: `lib/settings.js`", "Task 1.1: superpowers plans"]);
+  assert.deepEqual(r.groups.map((g) => [g.done, g.total]), [[1, 2], [0, 1]]);
+  assert.deepEqual([r.done, r.total], [1, 3]);
+});
+
+test("parseTasks: a plan's bare Task heading takes its phase's name; ## ends a task", () => {
+  const plan = [
+    "## Phase 2: Timeline",
+    "### Task 2.1",
+    "- [x] **Step 1: Implement.**",
+    "## Deviations",
+    "- [ ] not a step of Task 2.1",
+  ].join("\n");
+  const r = parseTasks(plan, 3);
+  assert.deepEqual(r.groups.map((g) => [g.heading, g.total]), [["Task 2.1: Timeline", 1], ["Deviations", 1]]);
+});
+
+test("stillKnown: another plan in the same folder is a new task", () => {
+  const known = { address: "t1", label: "/r/docs/superpowers/plans", todo: "/r/docs/superpowers/plans/a.md", branch: "main", task: { by: "session" } };
+  assert.equal(stillKnown(known, { address: "t1", label: "/r/docs/superpowers/plans", todo: "/r/docs/superpowers/plans/a.md", branch: "main" }), true);
+  assert.equal(stillKnown(known, { address: "t1", label: "/r/docs/superpowers/plans", todo: "/r/docs/superpowers/plans/b.md", branch: "main" }), false);
+});
 
 test("parseTasks: title, steps, nesting, counts", () => {
   const t = parseTasks("# PV-1: x\n\n## Steps\n\n- [x] a\n  - [ ] b\n* [X] c\n- not a step\n");

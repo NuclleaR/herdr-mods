@@ -6,11 +6,12 @@
 // bytes added since the last read (reader.js).
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex, TextView } from "gpui-base";
-import { props, theme, focused, terminals, exec, checking } from "herdr";
+import { props, theme, focused, terminals, exec, checking, layout, window, shared } from "herdr";
 import { addRecords, clock } from "./prompts.js";
 import { READ, FIND, parseRead } from "./reader.js";
-
-const EVERY = 3000;
+import { KEY, readSetting } from "./settings.js";
+import { TICK, pollDue, panelShown } from "./poll.js";
+import { MOD, REFRESH_OPEN, REFRESH_HIDDEN } from "./settings-spec.js";
 
 const machineOf = (address) => (address.includes("/") ? address.slice(0, address.lastIndexOf("/")) : null);
 
@@ -54,7 +55,22 @@ export default class Timeline extends View {
     this.loading = null;
     this.open = null; // the prompt whose card is open (0 = oldest)
     this.handle = cx.focus_handle();
-    if (!checking()) cx.timer.every(EVERY, (cx) => this.refresh(cx, true));
+    // One refresh interval while the panel is shown, another while hidden
+    // (0 = none); opening it refreshes at once, over the prompts it already has.
+    this.last = 0;
+    this.wasShown = false;
+    if (!checking()) cx.timer.every(TICK, (cx) => this.tick(cx));
+  }
+
+  tick(cx) {
+    const now = Date.now();
+    const shown = panelShown(layout(), "timeline", window());
+    const store = shared(KEY);
+    if (pollDue({ now, last: this.last, shown, wasShown: this.wasShown, open: readSetting(store, MOD, REFRESH_OPEN), hidden: readSetting(store, MOD, REFRESH_HIDDEN) })) {
+      this.last = now;
+      this.refresh(cx, true);
+    }
+    this.wasShown = shown;
   }
 
   refresh(cx, tick = false) {

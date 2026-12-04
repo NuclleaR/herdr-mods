@@ -59,6 +59,21 @@ state_set() {
 }
 is_dev() { [[ "$(state_q -r .source)" == dev ]]; }
 is_installed() { state_q -e --arg n "$1" '.installed | index($n)' >/dev/null; }
+# A mod that comes with the others (nr-settings): not offered by hm list
+is_auto() { index_q -e --arg n "$1" '.mods[$n].auto == true' >/dev/null; }
+# Any installed mod that is not auto
+others_installed() {
+    index_q -e --argjson inst "$(state_q -c .installed)" \
+        '. as $i | any($inst[]; . != "nr-settings" and $i.mods[.].auto != true)' >/dev/null
+}
+# nr-settings (auto) comes with every mod: its dialog shows their settings.
+# Also after hm update / hm dev, for installs made before it existed; skipped
+# when the release has none.
+ensure_settings() {
+    if others_installed && ! is_installed nr-settings && index_q -e '.mods | has("nr-settings")' >/dev/null; then
+        install_mod nr-settings
+    fi
+}
 
 # --- the index: every mod's mod-info.json, from the release or the clone
 
@@ -170,8 +185,15 @@ setup_config() {
 # A key someone already uses for something else is left alone. The one the old
 # my- mod had (`was`) is taken over.
 bind_keys() {
-    local name="$1" info="$2" was section key action current
+    local name="$1" info="$2" was section key action current wanted
     was="$(jq -r '.was // empty' <<< "$info")"
+    # A key changed or removed in Mod settings is in the state: keep it, not
+    # the mod's default, when the mod is installed again (hm add, update, dev)
+    if state_q -e --arg n "$name" '.keys | has($n)' >/dev/null 2>&1; then
+        wanted="$(state_q -c --arg n "$name" '{keys: .keys[$n]}')"
+    else
+        wanted="$info"
+    fi
     [[ -f $KEYS ]] || echo '{}' > "$KEYS"
     while IFS=$'\t' read -r section key action; do
         current="$(jq -r --arg s "$section" --arg k "$key" '.[$s][$k] // empty' "$KEYS")"
@@ -185,7 +207,7 @@ bind_keys() {
             ok "$key → $action in keys.json"
         fi
         state_set --arg n "$name" --arg s "$section" --arg k "$key" --arg a "$action" '.keys[$n][$s][$k] = $a'
-    done < <(jq -r '.keys // {} | to_entries[] | .key as $s | .value | to_entries[] | [$s, .key, .value] | @tsv' <<< "$info")
+    done < <(jq -r '.keys // {} | to_entries[] | .key as $s | .value | to_entries[] | [$s, .key, .value] | @tsv' <<< "$wanted")
 }
 
 unbind_keys() {
@@ -359,7 +381,7 @@ build_tabs() {
     mv "$out/mod.json.new" "$out/mod.json"
 
     # After the path rewrite: clone-check.js has to keep naming the shipped files
-    cp "$patches"/*.js "$(src)/lib/switches.js" "$(src)/lib/exec-tool.js" "$out/"
+    cp "$patches"/*.js "$(src)/lib/switches.js" "$(src)/lib/exec-tool.js" "$(src)/lib/settings.js" "$out/"
     gen_module <<< "$mods" > "$out/buttons.js"
     # Herdr does not draw an SVG through a symlinked mod folder, so the icons of
     # every installed mod are served from this built one
@@ -514,7 +536,7 @@ cmd_list() {
     while IFS=$'\t' read -r mark name description; do
         printf '%s %-15s %s\n' "$mark" "${name#nr-}" "$description"
     done < <(index_q -r --argjson inst "$(state_q -c .installed)" \
-        '.mods | to_entries[] | [(if (.key as $k | $inst | index($k)) then "●" else "○" end), .key, .value.description] | @tsv')
+        '.mods | to_entries[] | select(.value.auto != true) | [(if (.key as $k | $inst | index($k)) then "●" else "○" end), .key, .value.description] | @tsv')
     if is_dev; then note "From the clone $(state_q -r .path)"; else note "Release $(index_q -r .version)"; fi
 }
 
@@ -536,6 +558,7 @@ cmd_add() {
         reinstall_all
     fi
     for name in "${names[@]}"; do install_mod "$name"; done
+    ensure_settings
     rebuild
     if [[ -f "$HERDR_HOME/layouts/nr-layout.json" ]]; then note "To show nr-layout in Herdr: hm apply"; fi
 }
@@ -546,8 +569,16 @@ cmd_rm() {
     local name
     for name in "$@"; do
         name="nr-${name#nr-}"
-        if is_installed "$name"; then remove_mod "$name"; else warn "$name is not installed"; fi
+        if ! is_installed "$name"; then
+            warn "$name is not installed"
+        elif is_auto "$name" && others_installed; then
+            warn "$name comes with every mod, so it stays"
+        else
+            remove_mod "$name"
+        fi
     done
+    # The last mod gone: nr-settings (auto) goes with it
+    if ! others_installed && is_installed nr-settings; then remove_mod nr-settings; fi
     rebuild
 }
 
@@ -558,6 +589,7 @@ cmd_update() {
         return
     fi
     reinstall_all
+    ensure_settings
     rebuild
     # The CLI itself, when the bootstrap put it there (a clone's is a symlink)
     if ! is_dev && [[ -f $BIN_DIR/hm && ! -L $BIN_DIR/hm ]]; then
@@ -629,6 +661,7 @@ cmd_dev() {
     ok "hm → $path/cli/hm"
     load_index
     reinstall_all
+    ensure_settings
     rebuild
 }
 

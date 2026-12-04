@@ -1,9 +1,11 @@
 {
   "description": "Alt+S: switch branch popup; Enter goes to the branch's worktree space, or makes a new worktree and space",
+  "title": "Branches",
   "lib": [
     "exec-tool.js",
     "fuzzy.js",
-    "worktree.js"
+    "worktree.js",
+    "settings.js"
   ],
   "programs": [
     "git"
@@ -12,5 +14,9 @@
     "global": {
       "alt-s": "mod.open:nr-branches"
     }
-  }
+  },
+  "settings": [
+    { "key": "hotkey", "label": "Hotkey", "description": "Opens the branch switcher. Saved in Herdr's keys.json.", "kind": "key", "section": "global", "default": "alt-s", "binds": "mod.open:nr-branches" },
+    { "key": "rows", "label": "Branches listed", "description": "Most matching branches the popup lists; the count line still says how many matched.", "kind": "number", "default": 200, "min": 50, "max": 2000 }
+  ]
 }

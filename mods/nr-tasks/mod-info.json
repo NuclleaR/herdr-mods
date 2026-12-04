@@ -1,5 +1,7 @@
 {
-  "description": "Side panel with the task list of the agent in the focused terminal: doc/<task>/TODO*.md or SpecKit's specs/<feature>/tasks.md, linked by a Claude Code hook (Set up)",
+  "description": "Side panel with the task list of the agent in the focused terminal: doc/<task>/TODO*.md, SpecKit's specs/<feature>/tasks.md or a superpowers plan, linked by a Claude Code hook (Set up)",
+  "title": "Tasks",
+  "lib": ["settings.js", "poll.js"],
   "order": 35,
   "icons": ["tasks.svg"],
   "panel": {
@@ -7,5 +9,9 @@
     "label": "Tasks",
     "icon": "tasks.svg",
     "when": null
-  }
+  },
+  "settings": [
+    { "key": "refresh_open", "label": "Refresh while open (0 = off)", "description": "How often the panel reads the task list while you see it. Opening it still reads it once.", "kind": "number", "unit": "s", "default": 3, "min": 0, "max": 60 },
+    { "key": "refresh_hidden", "label": "Refresh while hidden (0 = off)", "description": "How often it reads the list while the panel is closed. Opening the panel always reads it at once.", "kind": "number", "unit": "s", "default": 0, "min": 0, "max": 600 }
+  ]
 }

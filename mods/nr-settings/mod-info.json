@@ -1,0 +1,8 @@
+{
+  "description": "Mod settings: one dialog (palette: Mod settings) for the settings of every installed nr- mod; comes with every mod",
+  "lib": [
+    "settings.js"
+  ],
+  "auto": true,
+  "order": 99
+}

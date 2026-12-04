@@ -5,14 +5,16 @@
 // ↑/↓ pick, Enter opens in the text editor (split below), Ctrl+Enter in VS Code, Esc closes.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Editor, EditorState, TextView } from "gpui-base";
-import { checking, closeOverlay, focused, notify, panes, props, readTextFile, settings, spaces, theme } from "herdr";
+import { appHome, checking, closeOverlay, focused, notify, panes, props, readTextFile, run, settings, shared, spaces, theme } from "herdr";
+import { KEY, readSetting } from "./settings.js";
+import { MOD, ROWS } from "./settings-spec.js";
 import { openInEditor } from "./editor.js";
 import { execTool } from "./exec-tool.js";
 import { match } from "./fuzzy.js";
 
 const ROW = 30;
 const BODY = 540; // px of list and preview under the search field
-const SHOWN = 200; // rows drawn at most; the count line says how many matched
+// Rows drawn at most (Mod settings, ROWS); the count line says how many matched
 const PREVIEW_BYTES = 200000;
 // Shown rendered rather than as source
 const MARKDOWN = new Set(["md", "markdown"]);
@@ -46,7 +48,15 @@ export default class QuickOpen extends View {
       this.showPreview(cx);
       cx.notify();
     });
-    this.input.on("submit", (e) => this.open(this.results[this.at]?.path, e.secondary ? "vscode" : "editor"));
+    this.input.on("submit", (e) => this.open(this.results[this.at]?.path, e.secondary ? "vscode" : "view"));
+    // Enter shows the file in nr-preview's viewer when it is installed; without
+    // it there is no viewer, and Enter opens the text editor as before.
+    this.viewer = false;
+    if (!checking()) {
+      readTextFile(`${appHome()}/mods/nr-preview/mod.json`)
+        .then((text) => { this.viewer = Boolean(text); })
+        .catch(() => { this.viewer = false; });
+    }
     this.input.focus();
 
     const { cwd, on } = location();
@@ -80,7 +90,7 @@ export default class QuickOpen extends View {
     const q = this.input.value().replace(/\s+/g, "");
     const found = q ? this.files.map((f) => match(q, f)).filter(Boolean).sort((a, b) => b.score - a.score) : this.files.map((path) => ({ path, hits: [] }));
     this.total = found.length;
-    this.results = found.slice(0, SHOWN);
+    this.results = found.slice(0, readSetting(shared(KEY), MOD, ROWS));
   }
 
   close() {
@@ -91,8 +101,17 @@ export default class QuickOpen extends View {
   open(path, how) {
     if (!path) return;
     const root = this.root, on = this.on;
+    const terminal = focused()?.terminal ?? null;
     this.close();
-    if (how === "editor") {
+    if (how === "view" && this.viewer) {
+      try {
+        run("tab.new", { name: path.split("/").pop(), mod: "nr-preview", props: { file: `${root}/${path}`, on, cwd: root, line: null, terminal } });
+      } catch (error) {
+        notify({ title: "Could not show the file", body: `${error}`, level: "error" });
+      }
+      return;
+    }
+    if (how === "editor" || how === "view") {
       openInEditor({ file: path, folder: root }).catch((error) =>
         notify({ title: "Could not open the editor", body: `${error}`, level: "error" }));
       return;
@@ -168,7 +187,7 @@ export default class QuickOpen extends View {
     const visible = Math.max(1, Math.floor(this.listHeight / ROW));
     const start = Math.max(0, Math.min(this.at - visible + 1, this.results.length - visible));
     const rows = this.results.slice(start, start + visible);
-    const status = this.error ?? (this.loading ? "Listing files…" : this.total > SHOWN ? `${SHOWN} of ${this.total}` : `${this.total} files`);
+    const status = this.error ?? (this.loading ? "Listing files…" : this.total > this.results.length ? `${this.results.length} of ${this.total}` : `${this.total} files`);
     const font = this.preview.code ? settings() : null;
 
     return v_flex()
@@ -193,7 +212,7 @@ export default class QuickOpen extends View {
       })
       .child(h_flex().items_center().gap(8)
         .child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child("Go to file"))
-        .child(div().text_size(11).text_color(t.dim).child("Enter editor · Ctrl+Enter VS Code"))
+        .child(div().text_size(11).text_color(t.dim).child(`${this.viewer ? "Enter view" : "Enter editor"} · Ctrl+Enter VS Code`))
         .child(div().id("quick-open-esc").px(6).py(2).rounded(5).text_size(11).text_color(t.dim).cursor_pointer()
           .hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.close()).child("Esc")))
       .child(h_flex().h(36).flex_none().px(10).gap(8).items_center().rounded(9).border_1().border_color(t.accent).bg(t.background)
@@ -217,6 +236,13 @@ export default class QuickOpen extends View {
               .child(this.label(r, t, on));
           })))
         .child(v_flex().flex_1().h_full().min_w(0).min_h(0).rounded(8).overflow_hidden().border_1().border_color(t.border).bg(t.background)
+          // The one way to the text editor from here: an explicit Edit
+          .when(Boolean(this.preview.path), (el) => el.child(h_flex().h(32).flex_none().px(10).gap(8).items_center().border_b(1).border_color(t.border).bg(t.chrome)
+            .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(this.preview.path ?? ""))
+            .child(h_flex().id("quick-open-edit").h(24).px(8).flex_none().items_center().rounded(6).text_size(12).cursor_pointer()
+              .border_1().border_color(t.border).hover((s) => s.bg(t.hover))
+              .on_click(() => this.open(this.preview.path, "editor"))
+              .child("Edit"))))
           .child(this.preview.code
             ? Editor.new(this.preview.code).font_family(font.font_family).text_size(font.font_size).flex_1().min_h(0)
             : this.preview.markdown !== null

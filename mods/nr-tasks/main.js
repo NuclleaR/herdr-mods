@@ -5,8 +5,8 @@
 // terminal's machine. Set up puts the hook on that machine.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, TextView } from "gpui-base";
-import { props, theme, focused, terminals, panes, exec, readTextFile, appHome, run, checking } from "herdr";
-import { parseTasks, inlineParts, taskId, taskFolder, taskFiles, stillKnown } from "./tasks.js";
+import { props, theme, focused, terminals, panes, exec, readTextFile, appHome, run, checking, layout, window, shared } from "herdr";
+import { parseTasks, inlineParts, taskId, taskFolder, taskFiles, stillKnown, isPlanPath } from "./tasks.js";
 
 const plain = (text) => inlineParts(text).map((p) => p.text).join("");
 
@@ -24,7 +24,9 @@ function stepColors(t) {
 import { SETUP, CHECK } from "./setup.js";
 import { readable } from "./colors.js";
 
-const EVERY = 3000;
+import { KEY, readSetting } from "./settings.js";
+import { TICK, pollDue, panelShown } from "./poll.js";
+import { MOD, REFRESH_OPEN, REFRESH_HIDDEN } from "./settings-spec.js";
 
 const machineOf = (address) => (address.includes("/") ? address.slice(0, address.lastIndexOf("/")) : null);
 
@@ -47,9 +49,12 @@ async function hookText() {
   return hook;
 }
 
-// The task folder of a terminal: its label, else the branch (rule 2).
+// The task folder of a terminal: its label, else the branch (rule 2). A
+// superpowers plan is one file of a folder of plans: only that file.
 async function findTask(t, on) {
   const label = t.labels?.["nr.task"];
+  const todo = t.labels?.["nr.todo"];
+  if (label && isPlanPath(todo)) return { folder: todo.slice(0, todo.lastIndexOf("/")), file: todo.slice(todo.lastIndexOf("/") + 1), root: null, by: "session" };
   if (label) return { folder: label, root: null, by: "session" };
   const pane = panes().find((p) => p.terminal === t.address);
   const id = taskId(pane?.branch ?? null);
@@ -71,21 +76,23 @@ async function load(address, known) {
   if (!t) return { address, gone: true, on: machineOf(address), hooked: true, task: null, files: [] };
   const on = machineOf(address);
   const label = t.labels?.["nr.task"] ?? null;
+  const todo = t.labels?.["nr.todo"] ?? null;
   const branch = panes().find((p) => p.terminal === address)?.branch ?? null;
   let task, hooked;
-  if (stillKnown(known, { address, label, branch })) ({ task, hooked } = known);
+  if (stillKnown(known, { address, label, todo, branch })) ({ task, hooked } = known);
   else {
     hooked = (await lines("sh", ["-c", CHECK, "sh", await hookText()], { on }))[0] === "yes";
     task = await findTask(t, on);
   }
-  const base = { address, label, branch, on, hooked, task };
+  const base = { address, label, todo, branch, on, hooked, task };
   if (!task) return { ...base, files: [] };
   const files = [];
-  for (const name of taskFiles(await lines("ls", [task.folder], { on }))) {
+  const names = task.file ? [task.file] : taskFiles(await lines("ls", [task.folder], { on }));
+  for (const name of names) {
     const path = `${task.folder}/${name}`;
     let text = null;
     try { text = await readTextFile(path, { on }); } catch { text = null; }
-    if (text !== null) files.push({ name, path, ...parseTasks(text) });
+    if (text !== null) files.push({ name, path, ...parseTasks(text, task.file ? 3 : 2) });
   }
   return { ...base, files };
 }
@@ -100,7 +107,22 @@ export default class Tasks extends View {
     this.open = {}; // groups folded or unfolded by hand: "path#heading" -> boolean
     this.handle = cx.focus_handle();
     this.loading = null; // the terminal a load is running for
-    if (!checking()) cx.timer.every(EVERY, (cx) => this.refresh(cx, false, true));
+    // One refresh interval while the panel is shown, another while hidden
+    // (0 = none); opening it refreshes at once, over the list it already has.
+    this.last = 0;
+    this.wasShown = false;
+    if (!checking()) cx.timer.every(TICK, (cx) => this.tick(cx));
+  }
+
+  tick(cx) {
+    const now = Date.now();
+    const shown = panelShown(layout(), "tasks", window());
+    const store = shared(KEY);
+    if (pollDue({ now, last: this.last, shown, wasShown: this.wasShown, open: readSetting(store, MOD, REFRESH_OPEN), hidden: readSetting(store, MOD, REFRESH_HIDDEN) })) {
+      this.last = now;
+      this.refresh(cx, false, true);
+    }
+    this.wasShown = shown;
   }
 
   // full: look for the task and the hook again (↻, Set up), not only the lists.
@@ -203,7 +225,7 @@ export default class Tasks extends View {
     const done = d?.files.reduce((n, x) => n + x.done, 0) ?? 0;
     const total = d?.files.reduce((n, x) => n + x.total, 0) ?? 0;
     const bare = props()?.bare === true;
-    const folder = d?.task?.folder.split("/").pop();
+    const folder = d?.task?.file ?? d?.task?.folder.split("/").pop();
     return v_flex().id("nr-tasks").track_focus(this.handle)
       .size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
       .when(!bare, (el) => el.rounded(10).bg(t.background).border_1().border_color(t.border))

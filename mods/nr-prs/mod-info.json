@@ -1,11 +1,14 @@
 {
   "description": "Side panel with your open GitLab MRs / GitHub PRs; ↗ opens one in the browser nr-links.json picks",
+  "title": "PRs",
   "was": "my-prs",
   "lib": [
     "exec-tool.js",
     "open-link.js",
     "link-rules.js",
-    "worktree.js"
+    "worktree.js",
+    "settings.js",
+    "poll.js"
   ],
   "programs": [
     "glab|gh"
@@ -21,5 +24,8 @@
     "github_label": "PRs",
     "icon": "merge-request.svg",
     "when": "repo"
-  }
+  },
+  "settings": [
+    { "key": "refresh", "label": "Refresh (0 = off)", "description": "How often the panel asks glab or gh for your open MRs / PRs again.", "kind": "number", "unit": "s", "default": 120, "min": 0, "max": 3600 }
+  ]
 }

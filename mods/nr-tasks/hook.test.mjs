@@ -53,6 +53,12 @@ test("post tool use on a SpecKit tasks.md labels the terminal", () => {
   assert.equal(r.log, "label t9 nr.todo=/r/specs/001-albums/tasks.md nr.task=/r/specs/001-albums nr.session=s1 nr.transcript=/tr.jsonl");
 });
 
+test("post tool use on a superpowers plan labels the terminal", () => {
+  const dir = setup();
+  const r = run(dir, { hook_event_name: "PostToolUse", session_id: "s1", transcript_path: "/tr.jsonl", tool_name: "Edit", tool_input: { file_path: "/r/docs/superpowers/plans/p.md" } });
+  assert.equal(r.log, "label t9 nr.todo=/r/docs/superpowers/plans/p.md nr.task=/r/docs/superpowers/plans nr.session=s1 nr.transcript=/tr.jsonl");
+});
+
 test("session start finds a SpecKit tasks.md", () => {
   const dir = setup();
   const tr = transcript(dir, [use("Write", "/r/doc/A/TODO.md"), use("Edit", "/r/specs/002-x/tasks.md"), use("Write", "/r/specs/002-x/plan.md")]);

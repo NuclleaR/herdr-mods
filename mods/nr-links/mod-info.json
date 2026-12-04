@@ -21,5 +21,9 @@
     "file": "nr-links.json",
     "example": "links.example.json",
     "was": "my-links.json"
-  }
+  },
+  "title": "Links",
+  "settings": [
+    { "key": "edit_rules", "label": "Link rules", "description": "Which browser opens which host: nr-links.json, opened in your text editor.", "kind": "action", "button": "Edit link rules", "action": { "command": "mod.open", "args": { "name": "nr-links" } } }
+  ]
 }

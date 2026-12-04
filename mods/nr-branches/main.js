@@ -6,14 +6,16 @@
 // Esc closes.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { checking, closeOverlay, focused, notify, panes, props, settings, spaces, theme } from "herdr";
+import { checking, closeOverlay, focused, notify, panes, props, settings, shared, spaces, theme } from "herdr";
+import { KEY, readSetting } from "./settings.js";
+import { MOD, ROWS } from "./settings-spec.js";
 import { execTool } from "./exec-tool.js";
 import { match } from "./fuzzy.js";
 import { openBranch, worktreeBranches } from "./worktree.js";
 
 const ROW = 34;
 const BODY = 480; // px of list under the search field
-const SHOWN = 200; // rows drawn at most; the count line says how many matched
+// Rows drawn at most (Mod settings, ROWS); the count line says how many matched
 const LIST_TIMEOUT = 15_000; // ms to wait for the branch list
 
 // Where the focused pane is, the same way the shipped Files panel works it out.
@@ -100,7 +102,7 @@ export default class SwitchBranch extends View {
         .filter(Boolean).sort((a, b) => b.score - a.score)
       : this.branches.map((branch) => ({ branch, hits: [] }));
     this.total = found.length;
-    this.results = found.slice(0, SHOWN);
+    this.results = found.slice(0, readSetting(shared(KEY), MOD, ROWS));
   }
 
   close() {
@@ -170,7 +172,7 @@ export default class SwitchBranch extends View {
     const visible = Math.max(1, Math.floor(this.listHeight / ROW));
     const start = Math.max(0, Math.min(this.at - visible + 1, this.results.length - visible));
     const rows = this.results.slice(start, start + visible);
-    const status = this.error ?? (this.loading ? "Listing branches…" : this.total > SHOWN ? `${SHOWN} of ${this.total}` : `${this.total} branches`);
+    const status = this.error ?? (this.loading ? "Listing branches…" : this.total > this.results.length ? `${this.results.length} of ${this.total}` : `${this.total} branches`);
 
     return v_flex()
       .id("switch-branch")

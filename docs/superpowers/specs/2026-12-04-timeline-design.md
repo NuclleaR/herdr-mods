@@ -76,7 +76,9 @@ every refresh. No such process: "No Claude Code session in this terminal".
 - **Number**: position among the prompts, from 1, oldest first.
 - **One transcript at a time**: a new one (/clear, another session) starts the
   list again and closes the open card.
-- **Refresh**: every 3 s, as Tasks.
+- **Refresh**: every 3 s, as Tasks. Since 2026-12-04 only while the panel is
+  open, and at once on opening; both intervals in Mod settings
+  (`2026-12-04-mod-settings-design.md`).
 
 ## Changed during the build
 

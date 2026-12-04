@@ -3,7 +3,9 @@
 // - doc/<folder>/TODO*.md (the agents' process, PV/CLAUDE.md): the folder is
 //   `{task_id}-…` or `<KEY>-{task_id}-…`, the branch `{task_id}-…`;
 // - specs/<folder>/tasks.md (GitHub SpecKit): folder and branch `001-name`,
-//   phases as `## ` headings, steps as `- [ ] T012 [P] [US1] Description`.
+//   phases as `## ` headings, steps as `- [ ] T012 [P] [US1] Description`;
+// - docs/superpowers/plans/<name>.md (superpowers' writing-plans): the file
+//   alone, steps under `### Task N: …`.
 
 const STEP = /^(\s*)[-*] \[( |x|X)\] (.*)$/;
 const SPECKIT = /^(T\d+)\s+((?:\[[^\]]+\]\s*)*)(.*)$/;
@@ -18,9 +20,12 @@ function step(indent, mark, rest) {
 }
 
 // The first `# ` line, and the steps grouped under their `## ` heading (null
-// before the first one); a heading without steps is left out.
-export function parseTasks(text) {
+// before the first one); a heading without steps is left out. A superpowers
+// plan groups by `### Task N: …` (level 3); its `## Phase` lines are not groups.
+export function parseTasks(text, level = 2) {
+  const mark = "#".repeat(level) + " ";
   let title = null;
+  let phase = null; // in a plan: the name of the `## Phase N: name` above
   const groups = [{ heading: null, steps: [] }];
   let last = null; // the step an indented line right after it continues
   for (const raw of text.split("\n")) {
@@ -34,7 +39,17 @@ export function parseTasks(text) {
     if (last && /^\s+\S/.test(line) && !/^\s*[-*+] /.test(line)) { last.text += ` ${line.trim()}`; continue; }
     last = null;
     if (title === null && line.startsWith("# ")) title = line.slice(2).trim();
-    else if (line.startsWith("## ")) groups.push({ heading: line.slice(3).trim(), steps: [] });
+    else if (line.startsWith(mark)) {
+      let heading = line.slice(mark.length).trim();
+      // A plan's "### Task 2.1" without a name: its phase's name ("## Phase 2: Timeline")
+      if (level === 3 && !heading.includes(":") && phase) heading = `${heading}: ${phase}`;
+      groups.push({ heading, steps: [] });
+    } else if (level === 3 && line.startsWith("## ")) {
+      // A `## ` section ends the task above: its steps are not that task's
+      const h = line.slice(3).trim();
+      phase = h.includes(":") ? h.slice(h.indexOf(":") + 1).trim() : null;
+      groups.push({ heading: h, steps: [] });
+    }
   }
   const kept = groups.filter((g) => g.steps.length).map((g) => ({
     ...g, done: g.steps.filter((s) => s.done).length, total: g.steps.length,
@@ -70,15 +85,21 @@ export function taskFolder(names, id) {
   return names.filter((n) => re.test(n)).sort().pop() ?? null;
 }
 
-// Whether the last answer's task still stands: the same terminal and nr.task
-// label, and for a task guessed from the branch, the same branch.
+// Whether the last answer's task still stands: the same terminal, nr.task and
+// nr.todo labels (two plans share a folder), and for a task guessed from the
+// branch, the same branch.
 export function stillKnown(known, now) {
-  if (!known?.task || known.address !== now.address || known.label !== now.label) return false;
+  if (!known?.task || known.address !== now.address || known.label !== now.label || (known.todo ?? null) !== (now.todo ?? null)) return false;
   return known.task.by !== "branch" || known.branch === now.branch;
 }
 
+// A superpowers plan: docs/superpowers/plans/<name>.md, one file per task.
+export function isPlanPath(path) {
+  return /\/docs\/superpowers\/plans\/[^/]+\.md$/.test(path ?? "");
+}
+
 export function isTaskPath(path) {
-  return /\/doc\/[^/]+\/TODO[^/]*\.md$/.test(path) || /\/specs\/[^/]+\/tasks\.md$/.test(path);
+  return /\/doc\/[^/]+\/TODO[^/]*\.md$/.test(path) || /\/specs\/[^/]+\/tasks\.md$/.test(path) || isPlanPath(path);
 }
 
 // tasks.md, or TODO.md first and then the subtasks' TODO_<name>.md by name.

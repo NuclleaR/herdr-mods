@@ -1,8 +1,10 @@
 {
   "description": "Side panel with the just recipes of the focused folder",
+  "title": "Just",
   "was": "my-just",
   "lib": [
-    "exec-tool.js"
+    "exec-tool.js",
+    "settings.js"
   ],
   "programs": [
     "just"
@@ -16,5 +18,9 @@
     "label": "Just",
     "icon": "just.svg",
     "when": "just"
-  }
+  },
+  "settings": [
+    { "key": "run_in", "label": "Run a recipe in", "description": "Where a recipe's terminal opens.", "kind": "choice", "default": "down", "choices": [{ "value": "down", "label": "Split below" }, { "value": "tab", "label": "New tab" }] },
+    { "key": "justfile_check", "label": "Look for a new justfile every (0 = off)", "description": "How often the tab bar checks the focused folder again for a justfile made or removed. Off: once per folder.", "kind": "number", "unit": "s", "default": 60, "min": 0, "max": 600 }
+  ]
 }

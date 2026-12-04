@@ -1,8 +1,11 @@
 {
   "description": "Side panel with the git worktrees of the focused repo",
+  "title": "Worktrees",
   "was": "my-worktrees",
   "lib": [
-    "exec-tool.js"
+    "exec-tool.js",
+    "settings.js",
+    "poll.js"
   ],
   "programs": [
     "git"
@@ -16,5 +19,9 @@
     "label": "Worktrees",
     "icon": "worktree.svg",
     "when": "git"
-  }
+  },
+  "settings": [
+    { "key": "refresh", "label": "Refresh (0 = off)", "description": "How often the panel reads the worktrees and their merge state again.", "kind": "number", "unit": "s", "default": 120, "min": 0, "max": 3600 },
+    { "key": "fetch_timeout", "label": "git fetch timeout", "description": "How long a refresh waits for git fetch of the base branch before it gives up.", "kind": "number", "unit": "s", "default": 30, "min": 5, "max": 300 }
+  ]
 }

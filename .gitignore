@@ -11,6 +11,8 @@ mods/*/open-link.js
 mods/*/link-rules.js
 mods/*/worktree.js
 mods/*/fuzzy.js
+mods/*/settings.js
+mods/*/poll.js
 
 # scripts/package.sh output
 dist/

@@ -4,8 +4,10 @@
 // stopped container only offers logs and remove. Both CLIs take the same ps format and commands; a missing one is skipped.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { checking, focused, notify, props, run, spaces, theme } from "herdr";
+import { checking, focused, notify, props, run, shared, spaces, theme } from "herdr";
 import { execTool, toolArgv } from "./exec-tool.js";
+import { KEY, readSetting } from "./settings.js";
+import { MOD, LOG_LINES, ACTION_TIMEOUT } from "./settings-spec.js";
 
 // One JSON object per line. Built field by field rather than `{{json .}}`, which
 // hands the labels over as one comma-joined string.
@@ -26,11 +28,8 @@ const ACTIONS = {
   remove: (id) => ["rm", "-f", id],
 };
 
-// stop and restart wait out the container's grace period first.
-const ACTION_TIMEOUT = 120_000;
-
-// Lines of history shown before the log follows.
-const LOG_TAIL = "200";
+// Mod settings: ACTION_TIMEOUT (stop and restart wait out the container's grace
+// period first) and LOG_LINES (lines of history shown before the log follows).
 
 // Herdr runs a terminal's argv and then an interactive shell in its place, so the
 // tab outlives the log. This wrapper ends the terminal itself once the log ends:
@@ -47,7 +46,7 @@ hc kill "$HC_TERMINAL_ID" >/dev/null 2>&1`;
 // A new tab with the container's log; Ctrl+C closes it.
 function openLogs(container) {
   const follow = isUp(container);
-  const argv = toolArgv(container.engine, ["logs", ...(follow ? ["-f"] : []), "--tail", LOG_TAIL, container.id]);
+  const argv = toolArgv(container.engine, ["logs", ...(follow ? ["-f"] : []), "--tail", String(readSetting(shared(KEY), MOD, LOG_LINES)), container.id]);
   run("terminal.open", {
     argv: ["sh", "-c", CLOSE, "sh", follow ? "follow" : "hold", ...argv],
     place: "tab",
@@ -165,7 +164,7 @@ export default class MyDocker extends View {
     cx.spawn(async (cx) => {
       let error = null;
       try {
-        const result = await execTool(container.engine, ACTIONS[action](container.id), { on, timeout: ACTION_TIMEOUT });
+        const result = await execTool(container.engine, ACTIONS[action](container.id), { on, timeout: readSetting(shared(KEY), MOD, ACTION_TIMEOUT) * 1000 });
         if (result.code !== 0) error = result.stderr.trim() || `${container.engine} ${action} exited with ${result.code}`;
       } catch (e) {
         error = `${e}`;

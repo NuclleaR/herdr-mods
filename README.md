@@ -45,7 +45,7 @@ to Herdr's usual opener.
 | `preview` | Ctrl+click a file path in a terminal: it opens read-only in a new tab, Markdown as a document; find, copy, send the selection to the agent | |
 | `tasks` | Side panel with the task list of the agent in the focused terminal (`doc/<task>/TODO*.md` or SpecKit's `specs/<feature>/tasks.md`), grouped by heading with progress; see below | `jq` and `hc` where the agents run, for Set up |
 | `timeline` | Side panel with your prompts in the Claude Code session of the focused terminal, newest first (number, time, `working`/`done`); a click opens the prompt's card with the whole prompt and the agent's reply as selectable Markdown, Esc closes it. Finds the session by itself, no hook; reads only what the transcript gained | `jq` and `hc` where the agent runs |
-| `quick-open` | Alt+F: VS Code-style Go to file popup with a preview; Enter opens your text editor, Ctrl+Enter VS Code | `rg` |
+| `quick-open` | Alt+F: VS Code-style Go to file popup with a preview; Enter shows the file read-only in `preview`'s viewer (your text editor when `preview` is not installed), the Edit button over the preview opens your text editor, Ctrl+Enter VS Code | `rg` |
 | `branches` | Alt+S or "Switch branch" in the command palette: fuzzy-find a local or origin branch; Enter goes to the space of its worktree, or makes a new worktree and space | `git` |
 | `files-edit` | An Edit button in the Files panel preview: opens the file in your text editor | |
 | `changes` | Herdr's Changes panel plus, on hover, stage `+`, unstage `−` and discard `↺` (confirmed in the row); `?` marks untracked files; Commit takes what is staged and every tracked change, never untracked files; an Edit button over the diff opens the file in your text editor in a new tab | `git` |
@@ -58,16 +58,62 @@ to Herdr's usual opener.
 | `ports` | Side panel with the dev servers (node, bun, deno, python, ruby, java, php) and containers listening on the space's machine, grouped by the space each runs in; ↗ opens `http://<machine>:<port>`, 📋 copies it, 🛑 stops the server (confirmed in the row); a server on 127.0.0.1 only is marked "localhost only" on another machine | `ss` (Linux) or `lsof` (macOS) |
 | `panels` | Tab-bar sliders button: switch the nr- buttons per space; the button of a newly installed mod starts off in Default, turn it on here | |
 
+## Mod settings
+
+**Mod settings** in the command palette opens one dialog with the settings of
+every installed mod that has some: how often a panel refreshes, how many lines
+or rows it shows, where a recipe runs. A change applies at once; a value that
+differs from the default is marked with a dot and has **Reset**, each mod has
+**Reset all**. A typed value out of range is not saved and the dialog says
+why. `settings` (`nr-settings`) comes with every mod: `hm add` installs it,
+`hm rm` of the last other mod removes it, `hm list` does not show it. The
+values live in Herdr's `shared.json` (key `nr.settings`), only those that
+differ from the default. Every mod works the same without the dialog: it keeps
+its own defaults, and a broken value counts as the default.
+
+| mod | setting | default | range |
+|---|---|---|---|
+| Tasks | Refresh while open | 3 s | 0–60 |
+| Tasks | Refresh while hidden | 0 | 0–600 |
+| Timeline | Refresh while open | 3 s | 0–60 |
+| Timeline | Refresh while hidden | 0 | 0–600 |
+| PRs | Refresh | 120 s | 0–3600 |
+| Worktrees | Refresh | 120 s | 0–3600 |
+| Worktrees | `git fetch` timeout | 30 s | 5–300 |
+| Just | Run a recipe in | Split below | Split below / New tab |
+| Just | Look for a new justfile every | 60 s | 0–600 |
+| Docker | Log lines shown | 200 | 10–10000 |
+| Docker | Action timeout | 120 s | 10–600 |
+| Quick open | Hotkey | Alt+F | any key with Ctrl, Alt or Cmd, F1–F24, or none |
+| Quick open | Files listed | 200 | 50–2000 |
+| Branches | Hotkey | Alt+S | as above |
+| Branches | Branches listed | 200 | 50–2000 |
+| Links | Link rules | button: Edit link rules | |
+
+A hotkey: **Change**, then press the new key (Esc cancels); **Remove** leaves
+the mod without one (the command palette still opens it). It is written to
+Herdr's `keys.json` at once; a key something else already uses is refused and
+the dialog says by what. `hm` keeps the changed key when it installs the mod
+again and unbinds it on `hm rm`.
+
+In every interval 0 turns the timer off. Tasks and Timeline do not refresh
+while their panel is hidden (unless you set it), and refresh at once when you
+open it, over the list they already show, even with both timers off.
+
 ## Which task the Tasks panel shows
 
 The panel follows the focused terminal. Its task is, first, the task list the
-Claude Code session in it last wrote or edited (`doc/<task>/TODO*.md`, or
-`specs/<feature>/tasks.md` from SpecKit; subagents count, reads don't); else
+Claude Code session in it last wrote or edited (`doc/<task>/TODO*.md`,
+`specs/<feature>/tasks.md` from SpecKit, or a superpowers plan
+`docs/superpowers/plans/<name>.md`, shown alone and grouped by its
+`### Task N: …` headings; subagents count, reads don't); else
 the folder whose number starts the branch (`PV-6809-…` → `doc/PV-6809-*`,
 `001-albums` → `specs/001-albums`); else "No task yet". Steps are grouped by
 their `## ` heading (a SpecKit phase or user story), each with its progress; a
 group with every step done is folded. Several agents in one worktree each show
-their own task. The files are read on the agent's machine every 3 seconds.
+their own task. The files are read on the agent's machine every 3 seconds
+while the panel is open, not while it is hidden, and at once when you open it
+(Mod settings changes both).
 
 The first rule needs a hook on each machine where agents run: **Set up** in the
 panel writes `~/.claude/hooks/nr-task.sh` there and adds it to
@@ -157,7 +203,14 @@ install.sh            the bootstrap
 scripts/package.sh    builds the release assets
 ```
 
-`mod-info.json`: `description`, `was` (the old `my-` name, whose key binding it
+`mod-info.json`: `description`, `title` (its name in Mod settings),
+`settings` (what Mod settings shows: `key`, `label`, `description`, `kind`
+`number` with `default`, `min`, `max`, `unit` / `choice` with `default` and
+`choices` `{value, label}` / `action` with `button` and `action {command,
+args}` / `key` with `section`, `default` and `binds`, one of the mod's `keys`;
+the mod's `settings-spec.js` holds the same values for its code, and
+`just test` checks that both agree), `auto` (comes with every mod, not listed),
+`was` (the old `my-` name, whose key binding it
 takes over), `lib`, `programs` (`a|b` for either), `keys` (merged into
 `keys.json`; a key already used for something else is left alone), `panel`
 (`id`, `label`, `github_label`, `icon`, `when`: `repo`/`git`/`just`/null),

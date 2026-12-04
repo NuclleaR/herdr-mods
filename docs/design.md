@@ -17,7 +17,8 @@ Not published on herdr.dev (no `herdr-mod` topic).
 
 - Repo `NuclleaR/herdr-mods`, public, at `~/dev/herdr-mods`.
 - Prefix `nr-` for every mod, the built clones, the layout, the links file and
-  the `shared()` keys (`nr.repo`, `nr.git`, `nr.just`, `nr.panels`, `nr.switches`).
+  the `shared()` keys (`nr.repo`, `nr.git`, `nr.just`, `nr.panels`, `nr.switches`,
+  `nr.settings`).
 - CLI named `hm` (short to type).
 - Tools run with the PATH a terminal has, not Herdr's plain one: many live in
   mise, `~/.cargo/bin` or `~/.local/bin`. `lib/exec-tool.js` runs a tool
@@ -53,12 +54,13 @@ Not published on herdr.dev (no `herdr-mod` topic).
 | `nr-branches` | new: Alt+S branch switcher; reuses `nr-prs`' open-branch logic (`lib/worktree.js`) and quick-open's matcher (`lib/fuzzy.js`) |
 | `nr-ports` | new: listening dev servers and containers by space. A server is a runtime process (node, bun, deno, python, ruby, java, php): Claude Code and VS Code also listen from project folders, so the folder alone can't tell. Opened by the machine's address, not a tunnel |
 | `nr-links` | split from `nr-prs`: Ctrl+click link handler, `nr-links.json`, Links button and palette command |
-| `nr-tasks` | new (2026-12-04): the task list of the focused terminal's agent, `doc/<task>/TODO*.md` or SpecKit `specs/<feature>/tasks.md`; a Claude Code hook (`nr-task.sh`, put on a machine by the panel's Set up) labels the terminal with the list its session wrote (`hc label`), else the branch names the task. Design: `docs/superpowers/specs/2026-12-04-session-tasks-design.md` |
+| `nr-tasks` | new (2026-12-04): the task list of the focused terminal's agent, `doc/<task>/TODO*.md`, SpecKit `specs/<feature>/tasks.md` or (since 2026-12-04) a superpowers plan `docs/superpowers/plans/<name>.md`, that one file grouped by `### Task`; a Claude Code hook (`nr-task.sh`, put on a machine by the panel's Set up) labels the terminal with the list its session wrote (`hc label`), else the branch names the task. Design: `docs/superpowers/specs/2026-12-04-session-tasks-design.md` |
 | `nr-timeline` | new (2026-12-04): the prompts of the focused terminal's Claude Code session; a click opens a card with the prompt and the agent's reply. The transcript is found from the terminal's foreground pid (`hc get`) and `~/.claude/sessions/<pid>.json`, no hook, and only its new tail is read. It does not scroll the terminal: Claude Code runs on the alternate screen, where Herdr has no history. Design: `docs/superpowers/specs/2026-12-04-timeline-design.md` |
 | `nr-worktrees` | `my-worktrees` |
 | `nr-just` | `my-just` |
 | `nr-docker` | `my-docker`, plus podman and logs (a terminal tab runs the CLI through `toolArgv`, the same PATH lookup as `execTool`) |
 | `nr-panels` | `my-panels` |
+| `nr-settings` | new (2026-12-04): the Mod settings dialog (command palette). Each mod declares its settings in `mod-info.json` and keeps the same specs in `settings-spec.js`; values in `shared("nr.settings")`, read through `lib/settings.js` with the mod's own default. `auto`: `hm` installs it with any mod and removes it with the last. Tasks and Timeline poll through `lib/poll.js`: one refresh interval while the panel is shown, another while hidden (0 = off), and a refresh at once when it is opened. Design: `docs/superpowers/specs/2026-12-04-mod-settings-design.md` |
 
 Built by `hm`, not installable by name: `nr-tabs` (when a mod has a `panel` or
 `button`), `nr-files` (with `nr-files-edit`), `nr-layout` (when any of those, a

@@ -4,6 +4,8 @@ import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState } from "gpui-base";
 import { props, run, shared, theme } from "herdr";
 import { execTool } from "./exec-tool.js";
+import { KEY, readSetting } from "./settings.js";
+import { MOD, RUN_IN } from "./settings-spec.js";
 
 // terminal.open runs its argv directly: without an interactive shell mise is not
 // active, and the pane would close with the recipe. So the recipe runs inside one,
@@ -105,7 +107,7 @@ export default class MyJust extends View {
     run("terminal.open", {
       argv: ["sh", "-c", RUN_IN_SHELL, "just", `just ${name} ${args}`.trim()],
       folder: shared("nr.just").root,
-      place: "down",
+      place: readSetting(shared(KEY), MOD, RUN_IN),
       name: `just ${name}`,
     });
   }

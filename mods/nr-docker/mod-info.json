@@ -1,8 +1,10 @@
 {
   "description": "Side panel with the docker and podman containers of the space's machine",
+  "title": "Docker",
   "was": "my-docker",
   "lib": [
-    "exec-tool.js"
+    "exec-tool.js",
+    "settings.js"
   ],
   "programs": [
     "docker|podman"
@@ -16,5 +18,9 @@
     "label": "Docker",
     "icon": "docker.svg",
     "when": null
-  }
+  },
+  "settings": [
+    { "key": "log_lines", "label": "Log lines shown", "description": "Lines of history a container's log shows before it follows new ones.", "kind": "number", "default": 200, "min": 10, "max": 10000 },
+    { "key": "action_timeout", "label": "Action timeout", "description": "How long restart, stop and remove may take before the panel gives up.", "kind": "number", "unit": "s", "default": 120, "min": 10, "max": 600 }
+  ]
 }

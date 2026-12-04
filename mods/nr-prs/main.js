@@ -9,8 +9,9 @@ import { openBranch } from "./worktree.js";
 // The same host rules as nr-links' Ctrl+click in a terminal (nr-links.json),
 // whether or not nr-links is installed: lib/open-link.js, copied in.
 import { openUrl } from "./open-link.js";
-
-const REFRESH_MS = 120000;
+import { KEY, readSetting } from "./settings.js";
+import { TICK, due } from "./poll.js";
+import { MOD, REFRESH } from "./settings-spec.js";
 
 // The focused terminal's folder and machine: the repo this list belongs to, since
 // a click on the panel leaves the terminal focused.
@@ -173,7 +174,15 @@ export default class MyPrs extends View {
     this.request = 0;
     // `herdr-app check` runs init for real and would leave the timer stranded
     if (checking()) return;
-    cx.timer.every(REFRESH_MS, (cx) => { this.refresh(cx); cx.notify(); });
+    // The interval follows Mod settings: read on every tick
+    this.last = Date.now();
+    cx.timer.every(TICK, (cx) => {
+      const now = Date.now();
+      if (!due(now, this.last, readSetting(shared(KEY), MOD, REFRESH))) return;
+      this.last = now;
+      this.refresh(cx);
+      cx.notify();
+    });
   }
 
   refresh(cx) {
