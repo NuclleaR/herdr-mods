@@ -1,0 +1,194 @@
+// The file a Ctrl+click opened (link.js), read-only, in a tab of its own:
+// Herdr's code view with selection and copy, Markdown as a document with its
+// source a click away, search, and → Agent, which pastes the selection into the
+// terminal the path was clicked in. Props: {file, on, cwd, line, terminal}.
+import { View, div } from "gpui-kit";
+import { v_flex, h_flex, Editor, EditorState, TextView, InputState, Input } from "gpui-base";
+import { props, readTextFile, theme, settings, terminals, run, notify, checking } from "herdr";
+import { openInEditor } from "./editor.js";
+import {
+  candidates, absolute, relative, extension, isMarkdown, lineOf, lineRange, matches, nextMatch, snippet,
+} from "./text.js";
+
+// As Herdr's Files preview: past this the text is cut and says so.
+const MOST = 400000;
+const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", cjs: "js", toml: "yaml", jsonc: "json", svelte: "html", vue: "html", md: "markdown", mdx: "markdown" };
+
+export default class Viewer extends View {
+  init(_props, cx) {
+    this.p = props() ?? {};
+    this.path = null; // the file read, absolute
+    this.text = null;
+    this.cut = false;
+    this.note = "Loading…";
+    this.code = null; // EditorState, made on first need
+    this.doc = false; // Markdown shown as a document
+    this.docSelection = null; // the TextView's settled selection
+    this.found = [];
+    this.at = -1;
+    this.copied = false;
+    this.handle = cx.focus_handle();
+    this.find = InputState.new({ placeholder: "Find" });
+    this.find.on("change", (_e, cx) => { this.search(); cx.notify(); });
+    this.find.on("submit", (e, cx) => { this.step(Boolean(e.shift), cx); cx.notify(); });
+    if (checking() || !this.p.file) { this.note = "No file"; return; }
+    cx.spawn(async (cx) => { await this.load(cx); cx.notify(); });
+  }
+
+  async load(cx) {
+    const { file, on, cwd, line } = this.p;
+    // A remote click gives the text as written: maybe relative, maybe with a
+    // full stop after it.
+    const tries = on ? candidates(absolute(file, cwd)) : [file];
+    for (const path of tries) {
+      let text = null;
+      try { text = await readTextFile(path, { on }); } catch { text = null; }
+      if (text === null) continue;
+      this.path = path;
+      if (text.includes("\0")) { this.note = `${path} is not a text file`; return; }
+      this.cut = text.length > MOST;
+      this.text = this.cut ? text.slice(0, MOST) : text;
+      this.note = null;
+      break;
+    }
+    if (this.text === null) { this.note = `${tries[tries.length - 1]} is not a file${on ? ` on ${on}` : ""}`; return; }
+    // A TextView can't be scrolled to a line: a Markdown file clicked at a line opens as source.
+    this.doc = isMarkdown(this.path) && !line;
+    if (!this.doc) this.showCode(line ? lineRange(this.text, line) : null, cx);
+  }
+
+  makeCode() {
+    if (this.code) return this.code;
+    const t = theme(), s = settings(), ext = extension(this.path);
+    this.code = EditorState.new({
+      language: LANG[ext] ?? (ext || "txt"), readonly: true, value: this.text,
+      font_family: s.font_family, soft_wrap: isMarkdown(this.path),
+      syntax: { keyword: t.ansi5, string: t.ansi2, comment: t.dim, function: t.ansi4, type: t.ansi3, number: t.ansi1, constant: t.ansi6 },
+    });
+    return this.code;
+  }
+
+  // Code mode, with a range selected once the editor is drawn.
+  showCode(range, cx) {
+    this.doc = false;
+    this.makeCode();
+    if (range) cx.timer.after(50, () => { this.code?.set_selected_range(range); this.code?.focus(); });
+  }
+
+  close() { this.code?.release(); this.code = null; }
+
+  // What is selected: the text, and its lines when they are known.
+  selection() {
+    if (this.text === null) return null;
+    if (!this.doc && this.code) {
+      const r = this.code.selected_range();
+      if (r.start === r.end) return null;
+      const text = this.text.slice(r.start, r.end);
+      return { text, from: lineOf(this.text, r.start), to: lineOf(this.text, r.end - (text.endsWith("\n") ? 1 : 0)) };
+    }
+    const s = this.docSelection;
+    if (!s) return null;
+    if (!s.range) return { text: s.text, from: null, to: null };
+    return { text: this.text.slice(s.range.start, s.range.end), from: lineOf(this.text, s.range.start), to: lineOf(this.text, s.range.end) };
+  }
+
+  // The selection as a snippet, or the path alone when nothing is selected.
+  snippet() {
+    const s = this.selection();
+    return snippet({ path: relative(this.path, this.p.cwd), text: s?.text ?? "", from: s?.from, to: s?.to });
+  }
+
+  terminalAlive() {
+    const want = this.p.terminal;
+    return Boolean(want) && terminals().some((t) => t.address === want);
+  }
+
+  toAgent(cx) {
+    if (!this.terminalAlive()) {
+      notify({ title: "The terminal is gone", body: "The snippet is copied instead.", level: "warning" });
+      cx.write_to_clipboard(this.snippet());
+      return;
+    }
+    // hc can only type with Enter: the clipboard carries it, unsent, and keeps it.
+    cx.write_to_clipboard(this.snippet());
+    run("pane.focus", { terminal: this.p.terminal });
+    run("terminal.paste");
+  }
+
+  copy(cx) {
+    cx.write_to_clipboard(this.snippet());
+    this.copied = true;
+    cx.timer.after(1200, (cx) => { this.copied = false; cx.notify(); });
+  }
+
+  edit() {
+    const r = !this.doc && this.code ? this.code.selected_range() : null;
+    openInEditor({
+      file: this.path, folder: this.p.cwd ?? undefined, place: "tab", machine: this.p.on ?? null,
+      line: r ? lineOf(this.text, r.start) : undefined,
+    }).catch((error) => notify({ title: "Could not open the editor", body: `${error}`, level: "error" }));
+  }
+
+  search() {
+    this.found = this.text === null ? [] : matches(this.text, this.find.value());
+    const from = !this.doc && this.code ? this.code.selected_range().start : 0;
+    this.at = nextMatch(this.found, from);
+    if (this.at >= 0 && !this.doc) this.code?.set_selected_range(this.found[this.at]);
+  }
+
+  // Enter and Shift+Enter in the find field. A document can't scroll to a match,
+  // so Enter there goes to the source at that match.
+  step(back, cx) {
+    if (!this.found.length) return;
+    if (this.doc) { this.showCode(this.found[this.at], cx); return; }
+    this.at = (this.at + (back ? -1 : 1) + this.found.length) % this.found.length;
+    this.code?.set_selected_range(this.found[this.at]);
+  }
+
+  button(id, label, action, t, on = false) {
+    return h_flex().id(id).h(24).px(8).flex_none().items_center().rounded(6).text_size(12).cursor_pointer()
+      .text_color(on ? t.foreground : t.muted).when(on, (e) => e.bg(t.raised))
+      .hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => { action(cx); cx.notify(); })
+      .child(label);
+  }
+
+  body(t) {
+    if (this.text === null) return div().p(16).text_color(t.dim).child(this.note ?? "");
+    if (this.doc) {
+      let view = TextView.markdown("viewer-md", this.text).selectable(true).scrollable(true).raw_html(false)
+        .on_selection_change((s, cx) => { this.docSelection = s; cx.notify(); });
+      this.found.forEach((m, i) => { view = view.highlight_range(m.start, m.end, i === this.at ? t.accent : t.selection); });
+      return view.flex_1().min_h(0).px(24).py(16).text_color(t.foreground).text_size(14);
+    }
+    const s = settings();
+    return Editor.new(this.makeCode()).font_family(s.font_family).text_size(s.font_size).flex_1().min_h(0);
+  }
+
+  render() {
+    const t = theme(), md = this.path && isMarkdown(this.path), alive = this.terminalAlive();
+    const name = this.path ?? this.p.file ?? "";
+    const dir = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
+    const folder = dir === this.p.cwd?.replace(/\/+$/, "") ? "" : relative(dir, this.p.cwd);
+    const count = this.find.value() ? (this.found.length ? `${this.at + 1}/${this.found.length}` : "0") : "";
+    return v_flex().id("viewer").track_focus(this.handle).size_full().min_h(0).bg(t.background).text_color(t.foreground).text_size(13)
+      .on_key_down((e, cx) => {
+        if (e.keystroke === "ctrl-f" || e.keystroke === "cmd-f") { this.find.focus(); cx.stop_propagation(); }
+        else if (e.key === "escape" && this.find.value()) { this.find.set_value(""); this.search(); this.code?.focus(); cx.stop_propagation(); cx.notify(); }
+      })
+      .child(h_flex().h(36).flex_none().px(10).gap(6).items_center().border_b(1).border_color(t.border).bg(t.chrome)
+        .child(div().flex_none().font_medium().child(name.split("/").pop()))
+        .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim)
+          .child([folder, this.p.on, this.cut ? "cut at 400 000 characters" : null].filter(Boolean).join(" · ")))
+        .when(this.text !== null, (e) => e
+          .child(h_flex().w(200).h(24).flex_none().px(8).gap(6).items_center().rounded(6).border_1().border_color(t.border).bg(t.background)
+            .child(Input.new(this.find).flex_1().text_size(12))
+            .child(div().flex_none().text_size(11).text_color(t.dim).child(count)))
+          .when(Boolean(md), (e) => e.child(h_flex().flex_none().gap(2)
+            .child(this.button("viewer-doc", "Doc", () => { this.doc = true; }, t, this.doc))
+            .child(this.button("viewer-code", "Code", (cx) => this.showCode(null, cx), t, !this.doc))))
+          .child(this.button("viewer-copy", this.copied ? "Copied" : "Copy", (cx) => this.copy(cx), t))
+          .when(alive, (e) => e.child(this.button("viewer-agent", "→ Agent", (cx) => this.toAgent(cx), t)))
+          .child(this.button("viewer-edit", "Edit", () => this.edit(), t))))
+      .child(this.body(t));
+  }
+}

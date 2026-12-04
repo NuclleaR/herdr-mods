@@ -17,17 +17,32 @@ system's default app for text files opens them (`open -t` on macOS, `xdg-open`
 on Linux); a file in a remote space opens in the first of `micro`, `nano`,
 `vim`, `vi` on that machine.
 
-Ctrl+click on a file path in a terminal (`micro`) does not edit: it shows the
-file in a new tab with `bat` (`batcat` on Debian), else `cat`, run in your login
-shell on the space's machine. `file:12` highlights line 12 in bat. A full stop,
-comma, bracket or quote right after the path (the end of a sentence) is
-dropped when the path without it is a file.
+Ctrl+click on a file path in a terminal (`micro`) does not edit: it opens the
+file read-only in a new tab, in Herdr's own code view (syntax colours, line
+numbers, selection, Ctrl+C). `file:12` puts the cursor on line 12. Markdown
+opens as a document; **Code** shows its source, **Doc** goes back. In the
+header:
+
+- **Find** (Ctrl+F): matches as you type, Enter and Shift+Enter go to the next
+  and previous one; lower case finds any case. In a document the matches are
+  lit, and Enter goes to the match in the source.
+- **Copy**: the selection as `path:12-20` and a fenced block (the path alone
+  when nothing is selected), for a team chat.
+- **→ Agent**: the same, pasted into the terminal the path was clicked in,
+  without Enter, so you can add your question. It goes through the clipboard,
+  which keeps it.
+- **Edit**: your text editor, in a new tab.
+
+A file on another machine is read there; nothing needs installing. A full
+stop, comma, bracket or quote right after the path (the end of a sentence) is
+dropped when the path without it is a file. A local file that is not text goes
+to Herdr's usual opener.
 
 ## Mods
 
 | mod | what it does | needs |
 |---|---|---|
-| `micro` | Ctrl+click a file path in a terminal: it shows in a new tab, with `bat` (else `cat`) | `bat` (optional) |
+| `micro` | Ctrl+click a file path in a terminal: it opens read-only in a new tab, Markdown as a document; find, copy, send the selection to the agent | |
 | `quick-open` | Alt+F: VS Code-style Go to file popup with a preview; Enter opens your text editor, Ctrl+Enter VS Code | `rg` |
 | `branches` | Alt+S or "Switch branch" in the command palette: fuzzy-find a local or origin branch; Enter goes to the space of its worktree, or makes a new worktree and space | `git` |
 | `files-edit` | An Edit button in the Files panel preview: opens the file in your text editor | |
@@ -131,6 +146,9 @@ hm dev ~/dev/herdr-mods     # symlinks the mods, links ~/.local/bin/hm to cli/hm
 
 A change to a mod reaches Herdr after a layout switch and back, or a restart.
 A change to `patches/` or a `mod-info.json` needs `hm rebuild`.
+
+Tests: `node --test mods/*/*.test.mjs` (the parts that import
+nothing from Herdr), then `herdr-app check ~/.config/herdr-app/mods/<mod>`.
 
 ## Releasing
 

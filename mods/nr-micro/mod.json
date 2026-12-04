@@ -1,5 +1,5 @@
 {
   "place": "none",
-  "title": "Preview file",
+  "title": "File viewer",
   "link_handlers": [{ "kind": "file", "pattern": "." }]
 }
