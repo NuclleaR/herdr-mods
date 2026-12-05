@@ -27,6 +27,7 @@ hm: Herdr mods by name
   hm add <mod>… | all   install (also brings installed ones to the latest release)
   hm rm <mod>…          remove
   hm update             newer release: reinstall what is installed
+  hm upgrade            hm itself only (git pull in a clone), not the mods
   hm rebuild            rebuild the files: nr-tabs, nr-files, nr-layout
   hm apply              show them: switch the Herdr window to nr-layout
   hm links              edit which browser opens which host (nr-links.json)
@@ -568,6 +569,37 @@ cmd_update() {
     fi
 }
 
+# hm itself only, never the mods. A symlink (hm dev) points into a clone: git pull
+# there. Otherwise the release's hm, checked against index.json, moved over this
+# file in one rename (bash keeps reading the old one while it runs).
+cmd_upgrade() {
+    local self="${BASH_SOURCE[0]}" target clone before after tmp
+    if [[ -L $self ]]; then
+        target="$(readlink "$self")"
+        [[ $target == /* ]] || target="$(dirname "$self")/$target"
+        need git
+        clone="$(cd "$(dirname "$target")/.." && pwd)"
+        git -C "$clone" rev-parse --git-dir >/dev/null 2>&1 || die "$clone is not a git clone"
+        git -C "$clone" symbolic-ref -q HEAD >/dev/null || die "$clone is not on a branch (detached HEAD)"
+        git -C "$clone" rev-parse -q --verify '@{u}' >/dev/null || die "$(git -C "$clone" branch --show-current) in $clone has no upstream to pull from"
+        before="$(git -C "$clone" rev-parse --short HEAD)"
+        git -C "$clone" pull --ff-only || die "git pull --ff-only failed in $clone"
+        after="$(git -C "$clone" rev-parse --short HEAD)"
+        if [[ $before == "$after" ]]; then ok "hm up to date: $after"; else ok "hm: $before → $after"; fi
+        return
+    fi
+    load_index refresh
+    if [[ "$(sha256 "$self")" == "$(index_q -r '.assets.hm // empty')" ]]; then
+        ok "hm up to date: $(index_q -r .version)"
+        return
+    fi
+    tmp="$(download hm)"
+    chmod 755 "$tmp"
+    # Same folder, so the mv is a rename, not a copy
+    mv "$tmp" "$self.new" && mv "$self.new" "$self" || { rm -f "$tmp" "$self.new"; die "Could not replace $self"; }
+    ok "hm updated to $(index_q -r .version)"
+}
+
 cmd_links() {
     local file="$HERDR_HOME/nr-links.json"
     [[ -f $file ]] || die "No nr-links.json yet, install links first: hm add links"
@@ -608,6 +640,7 @@ main() {
         add | install) need jq curl tar herdr-app; cmd_add "$@" ;;
         rm | remove) need jq herdr-app; cmd_rm "$@" ;;
         update) need jq curl tar herdr-app; cmd_update ;;
+        upgrade) need jq curl; cmd_upgrade ;;
         rebuild) need jq herdr-app; load_index; rebuild ;;
         apply) need herdr-app; cmd_apply ;;
         links) cmd_links ;;
