@@ -86,6 +86,7 @@ hm list               the mods, ● installed
 hm add <mod>… | all   install (also brings installed ones to the latest release)
 hm rm <mod>…          remove
 hm update             newer release: reinstall what is installed, and hm itself
+hm upgrade            hm itself only, the mods stay as they are
 hm rebuild            rebuild the files: nr-tabs, nr-files, nr-layout
 hm apply              show them: switch the Herdr window to nr-layout
 hm links              edit which browser opens which host (nr-links.json)
@@ -105,6 +106,11 @@ the window shows another layout, e.g. after the first `hm add` (it says so).
 `hm add`, `rm`, `update` and `dev` rebuild by themselves. After a Herdr update run
 `hm rebuild` (the tab bar says so when Herdr's files changed); if a patch no
 longer applies, the previous build stays.
+
+`hm upgrade` touches nothing but `hm`: it downloads the latest release's `hm`,
+checks it against that release's `index.json` and puts it in place of its own
+file. When `hm` is a link into a clone (`hm dev`), it runs
+`git pull --ff-only` there instead, on the branch the clone is on.
 
 ## Which browser opens a link
 
@@ -166,6 +172,7 @@ shipped mod whose block in `nr-layout` this one takes).
 
 ```bash
 hm dev ~/dev/herdr-mods     # symlinks the mods, links ~/.local/bin/hm to cli/hm
+hm upgrade                  # git pull --ff-only in the clone, nothing else
 ```
 
 A change to a mod reaches Herdr after a layout switch and back (`hm apply`, or
