@@ -396,17 +396,24 @@ build_tabs() {
 }
 
 build_files() {
-    local out="$1" version="$2" header='text_right().text_size(' file
+    local out="$1" version="$2" header='text_right().text_size(' click=': this.show(path, cx))' loc='function location() {' file
 
     cp -R "$HERDR_HOME/mods/files" "$out"
     drop_generated "$out"
     exactly_one "$header" "$out/main.js" "files mod" || return 1
+    exactly_one "$click" "$out/main.js" "files mod" || return 1
+    exactly_one "$loc" "$out/main.js" "files mod" || return 1
     grep -F "$header" "$out/main.js" | grep -q ')))$' || { warn "The shipped files mod's preview header no longer ends with )))"; return 1; }
 
     # The header line ends by closing the path, then the header row: the button
-    # goes into the row, after the path
-    { echo 'import { editButton } from "./edit.js";'
-      sed -e "/$header/s|)))\$|)).when(Boolean(this.file), el => el.child(editButton(this.root, this.file, t))))|" "$out/main.js"
+    # goes into the row, after the path. A click on a file in the tree goes to
+    # nr-preview's tab first; the panel shows the file itself when that declines.
+    # The shipped location() becomes shippedLocation(), kept while a mod tab has focus
+    { echo 'import { editButton, openFile, stickyLocation } from "./edit.js";'
+      echo 'function location() { return stickyLocation(shippedLocation()); }'
+      sed -e "/$header/s|)))\$|)).when(Boolean(this.file), el => el.child(editButton(this.root, this.file, t))))|" \
+          -e "s|: this.show(path, cx))|: (openFile(this.root, this.on, path) \|\| this.show(path, cx)))|" \
+          -e "s|^function location() {|function shippedLocation() {|" "$out/main.js"
     } > "$out/main.js.new"
     mv "$out/main.js.new" "$out/main.js"
 

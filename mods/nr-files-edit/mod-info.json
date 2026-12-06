@@ -1,5 +1,5 @@
 {
-  "description": "An Edit button in the Files panel preview: opens the file in the text editor",
+  "description": "Files panel: a click on a file opens it in nr-preview's viewer tab when installed; an Edit button in the panel's own preview opens the file in the text editor",
   "patch": "files",
   "lib": [
     "editor.js"

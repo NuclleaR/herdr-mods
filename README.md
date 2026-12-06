@@ -47,7 +47,7 @@ to Herdr's usual opener.
 | `timeline` | Side panel with your prompts in the Claude Code session of the focused terminal, newest first (number, time, `working`/`done`); a click opens the prompt's card with the whole prompt and the agent's reply as selectable Markdown, Esc closes it. Finds the session by itself, no hook; reads only what the transcript gained | `jq` and `hc` where the agent runs |
 | `quick-open` | Alt+F: VS Code-style Go to file popup with a preview; Enter shows the file read-only in `preview`'s viewer (your text editor when `preview` is not installed), the Edit button over the preview opens your text editor, Ctrl+Enter VS Code | `rg` |
 | `branches` | Alt+S or "Switch branch" in the command palette: fuzzy-find a local or origin branch; Enter goes to the space of its worktree, or makes a new worktree and space | `git` |
-| `files-edit` | An Edit button in the Files panel preview: opens the file in your text editor | |
+| `files-edit` | Files panel: a click on a file opens it in `preview`'s viewer tab (the panel's own preview when `preview` is not installed); an Edit button in that preview opens the file in your text editor | |
 | `changes` | Herdr's Changes panel plus, on hover, stage `+`, unstage `−` and discard `↺` (confirmed in the row); `?` marks untracked files; Commit takes what is staged and every tracked change, never untracked files; an Edit button over the diff opens the file in your text editor in a new tab | `git` |
 | `vscode` | Tab-bar button: open the focused folder in VS Code (Remote-SSH for remote spaces) | `code` |
 | `links` | Ctrl+click a link in a terminal: it opens in the browser `nr-links.json` names for its host; a Links tab-bar button and "Edit link rules" in the command palette open that file | |
