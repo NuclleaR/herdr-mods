@@ -54,11 +54,16 @@ async function repoStatus(root, on, { after, visiting, urgent, allowInactive }, 
   return null;
 }
 
+// A mod tab (nr-preview) has no folder: while one has focus in the same space,
+// the last folder stands instead of the space's.
+let last = null;
 function location() {
   const space = spaces().find((s) => s.active), f = focused();
+  if (f?.pane && !f.terminal && last && last.space === space?.id) return last;
   const pane = f?.pane ? panes().find(p => p.pane === f.pane) : null;
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
-  return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
+  last = { cwd: pane?.cwd || f?.cwd || space?.folder, on, space: space?.id };
+  return last;
 }
 const key = () => JSON.stringify(location());
 // Reads write nothing under .git (no index refresh or lock, no fsmonitor cookie):
