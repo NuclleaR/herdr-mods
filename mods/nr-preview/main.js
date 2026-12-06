@@ -4,7 +4,7 @@
 // terminal the path was clicked in. Props: {file, on, cwd, line, terminal}.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, TextView, InputState, Input } from "gpui-base";
-import { props, readTextFile, theme, settings, terminals, run, notify, checking } from "herdr";
+import { props, readTextFile, theme, settings, terminals, panes, focused, run, notify, checking } from "herdr";
 import { openInEditor } from "./editor.js";
 import {
   candidates, absolute, relative, extension, isMarkdown, lineOf, lineRange, matches, nextMatch, snippet,
@@ -42,7 +42,21 @@ export default class Viewer extends View {
       keysBound = true;
     }
     if (checking() || !this.p.file) { this.note = "No file"; return; }
+    this.named = false;
     cx.spawn(async (cx) => { await this.load(cx); cx.notify(); });
+  }
+
+  // The pane header says the file's path from the folder it was opened in, not
+  // "nr-preview". Its pane is the focused one once it is drawn (a new tab takes
+  // focus, not yet in init); a pane someone named keeps its name.
+  namePane() {
+    if (this.named || checking() || !this.path) return;
+    const f = focused();
+    const pane = panes().find((p) => p.pane === (props()?.pane ?? f?.pane) && p.mod === "nr-preview");
+    if (!pane) return;
+    this.named = true;
+    if (pane.name) return;
+    try { run("pane.rename", { pane: pane.pane, name: relative(this.path, this.p.cwd) }); } catch { /* the pane is gone */ }
   }
 
   async load(cx) {
@@ -187,12 +201,11 @@ export default class Viewer extends View {
   }
 
   render() {
+    this.namePane();
     const t = theme(), md = this.path && isMarkdown(this.path), alive = this.terminalAlive();
     // About the code view's height in lines: the window less the tab bar and toolbar.
     this.rows = Math.floor((window.viewport_size().height - 120) / window.line_height());
     const name = this.path ?? this.p.file ?? "";
-    const dir = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
-    const folder = dir === this.p.cwd?.replace(/\/+$/, "") ? "" : relative(dir, this.p.cwd);
     const count = this.find.value() ? (this.found.length ? `${this.at + 1}/${this.found.length}` : "0") : "";
     return v_flex().id("viewer").track_focus(this.handle).key_context("NrPreview")
       .on_action("nr-preview-find", (_e, cx) => { this.find.focus(); cx.notify(); }).size_full().min_h(0).bg(t.background).text_color(t.foreground).text_size(13)
@@ -203,7 +216,7 @@ export default class Viewer extends View {
       .child(h_flex().h(36).flex_none().px(10).gap(6).items_center().border_b(1).border_color(t.border).bg(t.chrome)
         .child(div().flex_none().font_medium().child(name.split("/").pop()))
         .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim)
-          .child([folder, this.p.on, this.cut ? "cut at 400 000 characters" : null].filter(Boolean).join(" · ")))
+          .child([this.p.on, this.cut ? "cut at 400 000 characters" : null].filter(Boolean).join(" · ")))
         .when(this.text !== null, (e) => e
           .child(h_flex().w(200).h(24).flex_none().px(8).gap(6).items_center().rounded(6).border_1().border_color(t.border).bg(t.background)
             .child(Input.new(this.find).flex_1().text_size(12))
