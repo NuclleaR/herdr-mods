@@ -295,14 +295,14 @@ Same as Task 1.2 with panel id `"timeline"` and the same two settings.
 `edit_rules` action: label "Link rules", `button` "Edit link rules", `action` `{ command: "mod.open", args: { name: "nr-links" } }`.
 
 - [x] **Step 1: Implement.**
-- [ ] **Step 2: Verify** — `just test`, `just reload`; the button opens the link rules (the user's test).
+- [x] **Step 2: Verify** — `just test`, `just reload`; the button opens the link rules (its command `mod.open nr-links` run with `herdr-app do`: the `nr-links` overlay opened, no errors).
 
 ## Phase 10: wrap-up
 
 ### Task 10.1: README table, docs, final check
 
 - [x] **Step 1:** README settings table (every mod's settings, from the spec), spec "Changed during the build" if anything changed, this plan's Deviations.
-- [ ] **Step 2:** `just test` all green, `just rebuild`, `herdr-app status` without errors; ask the user to test.
+- [x] **Step 2:** `just test` all green, `just rebuild`, `herdr-app status` without errors; ask the user to test.
 
 ## Deviations
 

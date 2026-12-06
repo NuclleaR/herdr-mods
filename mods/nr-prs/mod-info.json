@@ -1,5 +1,5 @@
 {
-  "description": "Side panel with your open GitLab MRs / GitHub PRs; ↗ opens one in the browser nr-links.json picks",
+  "description": "Side panel with your open GitLab MRs / GitHub PRs; ↗ opens one in the browser nr-links.json picks. Branch tab: the focused branch's MR/PR, its comments (Send to agent) and checks",
   "title": "PRs",
   "was": "my-prs",
   "lib": [
@@ -26,6 +26,6 @@
     "when": "repo"
   },
   "settings": [
-    { "key": "refresh", "label": "Refresh (0 = off)", "description": "How often the panel asks glab or gh for your open MRs / PRs again.", "kind": "number", "unit": "s", "default": 120, "min": 0, "max": 3600 }
+    { "key": "refresh", "label": "Refresh (0 = off)", "description": "How often the panel asks glab or gh again: for your open MRs / PRs, or on the Branch tab for the branch's MR/PR.", "kind": "number", "unit": "s", "default": 120, "min": 0, "max": 3600 }
   ]
 }
