@@ -73,9 +73,10 @@ export function inlineParts(text) {
   return parts;
 }
 
-// The task number at the start of a branch: `1234-…`, `PV-1234-…`, `001-…`.
+// The task number at the start of a branch's last segment: `1234-…`,
+// `PV-1234-…`, `001-…`, also under a prefix such as `feat/004-…`.
 export function taskId(branch) {
-  return branch ? (/^(?:[A-Za-z]+-)?(\d+)-/.exec(branch)?.[1] ?? null) : null;
+  return branch ? (/^(?:[A-Za-z]+-)?(\d+)-/.exec(branch.slice(branch.lastIndexOf("/") + 1))?.[1] ?? null) : null;
 }
 
 // The doc/ or specs/ folder of a task number; the last by name when several.

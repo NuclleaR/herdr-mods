@@ -116,6 +116,9 @@ test("taskId from a branch", () => {
   assert.equal(taskId("1234-add-language"), "1234");
   assert.equal(taskId("PV-6809-ip-data"), "6809");
   assert.equal(taskId("001-photo-albums"), "001");
+  assert.equal(taskId("feat/004-recipe-model"), "004");
+  assert.equal(taskId("user/feat/PV-6809-ip-data"), "6809");
+  assert.equal(taskId("feat/edit-spendings"), null);
   assert.equal(taskId("main"), null);
   assert.equal(taskId(null), null);
 });
