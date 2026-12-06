@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   githubCi, githubOverview, gitlabOverview, cleanBody, githubThreads, gitlabThreads, unresolved,
-  summary, githubStages, gitlabStages, agentText, threadsText, ago, duration,
+  summary, githubStages, gitlabStages, agentText, threadsText, ago, duration, pickMethod, MERGE_METHODS,
 } from "./branch-pr.js";
 
 test("githubOverview: one shape; reviewers from last reviews and pending requests", () => {
@@ -21,8 +21,19 @@ test("githubOverview: one shape; reviewers from last reviews and pending request
   });
   assert.equal(githubOverview({ ...pr, isDraft: true }).state, "draft");
   assert.equal(githubOverview({ ...pr, state: "MERGED" }).state, "merged");
-  // Re-requested after a review: requested again
   assert.deepEqual(githubOverview({ ...pr, reviewRequests: [{ login: "priya" }] }).reviewers[0], { name: "priya", state: "requested" });
+  const ready = { ...pr, mergeable: "MERGEABLE", mergeStateStatus: "CLEAN", commitCount: 3 };
+  const repo = { viewerPermission: "WRITE", mergeCommitAllowed: false, squashMergeAllowed: true, rebaseMergeAllowed: true };
+  assert.deepEqual(githubOverview(ready, repo).merge, { methods: ["squash", "rebase"], commits: 3, deleteBranch: true });
+  assert.equal(githubOverview({ ...ready, isCrossRepository: true }, repo).merge.deleteBranch, false);
+  assert.deepEqual(githubOverview(ready, { ...repo, mergeCommitAllowed: true }).merge.methods, ["merge", "squash", "rebase"]);
+  assert.deepEqual(githubOverview({ ...ready, mergeStateStatus: "UNSTABLE" }, repo).merge.methods, ["squash", "rebase"]);
+  assert.equal(githubOverview(ready, { ...repo, squashMergeAllowed: false, rebaseMergeAllowed: false }).merge, null);
+  assert.equal(githubOverview({ ...ready, mergeStateStatus: "BLOCKED" }, repo).merge, null);
+  assert.equal(githubOverview({ ...ready, mergeable: "CONFLICTING" }, repo).merge, null);
+  assert.equal(githubOverview({ ...ready, isDraft: true }, repo).merge, null);
+  assert.equal(githubOverview(ready, { ...repo, viewerPermission: "READ" }).merge, null);
+  assert.equal(githubOverview(ready, null).merge, null);
 });
 
 test("gitlabOverview: reviewers approved or requested; an approver who is no reviewer is added", () => {
@@ -37,7 +48,6 @@ test("gitlabOverview: reviewers approved or requested; an approver who is no rev
     merge: null,
   });
   assert.equal(gitlabOverview({ ...mr, state: "merged", head_pipeline: null }, null).ci, null);
-  // Merge only when mergeable and you may merge; the MR's own checkboxes
   const ready = { ...mr, detailed_merge_status: "mergeable", user: { can_merge: true }, squash: true, force_remove_source_branch: false };
   assert.deepEqual(gitlabOverview(ready, null).merge, { squash: true, removeBranch: false });
   assert.equal(gitlabOverview({ ...ready, user: { can_merge: false } }, null).merge, null);
@@ -144,6 +154,15 @@ test("agentText and threadsText: the user's wording; file:line only when known",
   const u = { file: "b.ts", line: null, label: "Unresolved", notes: [{ author: "bob", body: "x" }] };
   assert.equal(threadsText([t, { label: "Comment", notes: [] }, u]),
     "Review comment on src/a.ts:42 by @anna: Use the helper\n\nReview comment on b.ts by @bob: x");
+});
+
+test("pickMethod: the remembered method when the repo still allows it, else the first", () => {
+  assert.equal(pickMethod(["merge", "squash"], "squash"), "squash");
+  assert.equal(pickMethod(["merge", "squash"], "rebase"), "merge");
+  assert.equal(pickMethod(["squash"], undefined), "squash");
+  assert.equal(MERGE_METHODS.squash.description(3), "The 3 commits from this branch will be combined into one commit in the base branch.");
+  assert.equal(MERGE_METHODS.rebase.description(1), "The 1 commit from this branch will be rebased and added to the base branch.");
+  assert.equal(MERGE_METHODS.squash.description(null), "The commits from this branch will be combined into one commit in the base branch.");
 });
 
 test("ago and duration", () => {

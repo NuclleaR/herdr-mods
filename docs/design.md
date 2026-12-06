@@ -18,7 +18,7 @@ Not published on herdr.dev (no `herdr-mod` topic).
 - Repo `NuclleaR/herdr-mods`, public, at `~/dev/herdr-mods`.
 - Prefix `nr-` for every mod, the built clones, the layout, the links file and
   the `shared()` keys (`nr.repo`, `nr.git`, `nr.just`, `nr.panels`, `nr.switches`,
-  `nr.settings`, `nr.just.pins`).
+  `nr.settings`, `nr.just.pins`, `nr.prs.mergeMethod`).
 - CLI named `hm` (short to type).
 - Tools run with the PATH a terminal has, not Herdr's plain one: many live in
   mise, `~/.cargo/bin` or `~/.local/bin`. `lib/exec-tool.js` runs a tool

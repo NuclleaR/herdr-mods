@@ -1,7 +1,4 @@
-// The Branch tab's data: gh's and glab's answers for one MR/PR, turned into one
-// shape for both forges. Pure: no Herdr import, so node:test runs it.
 
-// CI as "ok", "bad", "running" or "other"; null when nothing ran.
 export const GITLAB_CI = {
   SUCCESS: "ok",
   FAILED: "bad",
@@ -18,7 +15,6 @@ const BAD = ["FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRE
 const RUNNING = ["PENDING", "EXPECTED", "QUEUED", "IN_PROGRESS", "WAITING", "REQUESTED"];
 const OK = ["SUCCESS", "NEUTRAL"];
 
-// A check run has a status and a conclusion, a commit status only a state.
 const checkState = (check) => {
   const s = check.conclusion || check.state || check.status;
   if (BAD.includes(s)) return "bad";
@@ -39,8 +35,10 @@ export function githubCi(checks) {
 
 const REVIEW = { APPROVED: "approved", CHANGES_REQUESTED: "changes", COMMENTED: "commented", DISMISSED: "commented" };
 
-// Reviewers: each one's last review, else "requested" for a pending request.
-export function githubOverview(pr) {
+const GITHUB_READY = new Set(["CLEAN", "HAS_HOOKS", "UNSTABLE"]);
+const CAN_WRITE = new Set(["ADMIN", "MAINTAIN", "WRITE"]);
+
+export function githubOverview(pr, repo = null) {
   const state = pr.state === "MERGED" ? "merged" : pr.state === "CLOSED" ? "closed" : pr.isDraft ? "draft" : "open";
   const reviewers = new Map();
   for (const r of pr.latestReviews ?? []) {
@@ -56,13 +54,40 @@ export function githubOverview(pr) {
     head: pr.headRefName, base: pr.baseRefName, body: cleanBody(pr.body),
     ci: githubCi(pr.statusCheckRollup),
     reviewers: [...reviewers].map(([name, state]) => ({ name, state })),
-    // A PR has no squash/delete checkboxes of its own to follow: no Merge here yet
-    merge: null,
+    merge: githubMerge(pr, state, repo),
   };
 }
 
-// GitLab's REST gives approvals, not "changes requested": a reviewer has
-// approved or is still requested.
+function githubMerge(pr, state, repo) {
+  if (state !== "open" || pr.mergeable !== "MERGEABLE" || !GITHUB_READY.has(pr.mergeStateStatus)) return null;
+  if (!CAN_WRITE.has(repo?.viewerPermission)) return null;
+  const methods = [
+    repo.mergeCommitAllowed && "merge", repo.squashMergeAllowed && "squash", repo.rebaseMergeAllowed && "rebase",
+  ].filter(Boolean);
+  return methods.length ? { methods, commits: pr.commitCount ?? null, deleteBranch: pr.isCrossRepository !== true } : null;
+}
+
+const commitsText = (n) => (n == null ? "The commits" : `The ${n} commit${n === 1 ? "" : "s"}`);
+
+export const MERGE_METHODS = {
+  merge: {
+    button: "Merge pull request", title: "Create a merge commit",
+    description: () => "All commits from this branch will be added to the base branch via a merge commit.",
+  },
+  squash: {
+    button: "Squash and merge", title: "Squash and merge",
+    description: (n) => `${commitsText(n)} from this branch will be combined into one commit in the base branch.`,
+  },
+  rebase: {
+    button: "Rebase and merge", title: "Rebase and merge",
+    description: (n) => `${commitsText(n)} from this branch will be rebased and added to the base branch.`,
+  },
+};
+
+export function pickMethod(methods, remembered) {
+  return methods.includes(remembered) ? remembered : methods[0];
+}
+
 export function gitlabOverview(mr, approvals) {
   const state = mr.state === "merged" ? "merged" : mr.state === "closed" ? "closed" : mr.draft ? "draft" : "open";
   const pipeline = mr.head_pipeline?.status?.toUpperCase();
@@ -74,15 +99,12 @@ export function gitlabOverview(mr, approvals) {
     head: mr.source_branch, base: mr.target_branch, body: cleanBody(mr.description),
     ci: pipeline ? GITLAB_CI[pipeline] ?? "other" : null,
     reviewers,
-    // Merge: only when GitLab says it can be merged, by you; with the MR's own
-    // squash and delete-branch checkboxes
     merge: state === "open" && mr.detailed_merge_status === "mergeable" && mr.user?.can_merge === true
       ? { squash: Boolean(mr.squash), removeBranch: Boolean(mr.force_remove_source_branch) }
       : null,
   };
 }
 
-// HTML comments are markers for bots (`<!-- nancy:smoke -->`), not text.
 export function cleanBody(text) {
   return (text ?? "").replace(/<!--[\s\S]*?-->/g, "").trim();
 }
@@ -90,15 +112,12 @@ export function cleanBody(text) {
 const byTime = (a, b) => Date.parse(a.notes[0].at) - Date.parse(b.notes[0].at);
 const note = (author, body, at, url) => ({ author: author ?? "ghost", body: cleanBody(body), at, url });
 
-// The last lines of a diff hunk: the commented line and a few above it.
 const tail = (hunk, n = 4) => {
   if (!hunk) return null;
   const lines = hunk.split("\n");
   return [lines[0], ...lines.slice(1).slice(-n)].join("\n");
 };
 
-// One list for the Comments tab, oldest first. An item:
-// { kind: "comment" | "review" | "thread", label, file, line, hunk, resolved, notes: [{author, body, at, url}] }.
 export function githubThreads(data, reviews) {
   const pr = data?.data?.repository?.pullRequest ?? {};
   const items = [];
@@ -113,7 +132,6 @@ export function githubThreads(data, reviews) {
   for (const c of pr.comments?.nodes ?? []) {
     items.push({ kind: "comment", label: "Comment", file: null, line: null, hunk: null, resolved: false, notes: [note(c.author?.login, c.body, c.createdAt, c.url)] });
   }
-  // A review's own text; its line comments are threads already
   const LABEL = { CHANGES_REQUESTED: "Changes requested", APPROVED: "Approved", COMMENTED: "Review" };
   for (const r of reviews ?? []) {
     if (!cleanBody(r.body)) continue;
@@ -122,7 +140,6 @@ export function githubThreads(data, reviews) {
   return items.filter((i) => i.notes.some((n) => n.body)).sort(byTime);
 }
 
-// GitLab's notes carry no link of their own here: the MR's page stands in.
 export function gitlabThreads(discussions, url) {
   const items = [];
   for (const d of discussions ?? []) {
@@ -143,9 +160,7 @@ export function gitlabThreads(discussions, url) {
 
 export const unresolved = (items) => items.filter((i) => i.label === "Unresolved");
 
-// The numbers under the title: Checks 4/6 · Reviews 1/3 · Unresolved 2.
 export function summary(pr, items, stages) {
-  // A manual job waits for a click, it is not a failing check: GitLab's own count leaves it out
   const jobs = stages.flatMap((s) => s.jobs).filter((j) => j.state !== "manual");
   return {
     checks: [jobs.filter((j) => j.state === "ok" || j.state === "skipped").length, jobs.length],
@@ -154,7 +169,6 @@ export function summary(pr, items, stages) {
   };
 }
 
-// A stage's state, from its jobs: a failure that may fail is a warning.
 function stageState(jobs) {
   const states = jobs.map((j) => j.state);
   if (states.includes("bad")) return "bad";
@@ -165,7 +179,6 @@ function stageState(jobs) {
   return "other";
 }
 
-// Jobs grouped in the order their groups first come; not sorted otherwise.
 function group(jobs, keyOf) {
   const stages = new Map();
   for (const job of jobs) {
@@ -181,7 +194,6 @@ const seconds = (start, end) => {
   return a && b ? Math.round((b - a) / 1000) : null;
 };
 
-// GitHub: grouped by workflow; a commit status has none.
 export function githubStages(rollup) {
   const jobs = (rollup ?? []).map((c) => ({
     name: c.name ?? c.context, state: checkState(c), seconds: seconds(c.startedAt, c.completedAt),
@@ -192,7 +204,6 @@ export function githubStages(rollup) {
 
 const GITLAB_JOB = { success: "ok", failed: "bad", running: "running", pending: "running", created: "running", preparing: "running", waiting_for_resource: "running", skipped: "skipped", manual: "manual", canceled: "other" };
 
-// GitLab: grouped by stage, in the pipeline's order (the API lists the newest job first).
 export function gitlabStages(jobs) {
   const list = [...(jobs ?? [])].sort((a, b) => a.id - b.id).map((j) => ({
     name: j.name, stage: j.stage,
@@ -202,13 +213,11 @@ export function gitlabStages(jobs) {
   return group(list, (j) => j.stage).map((s) => ({ ...s, jobs: s.jobs.map(({ stage: _s, ...j }) => j) }));
 }
 
-// What Send to agent pastes (the user's wording).
 export function agentText(item, n) {
   const where = item.file ? ` on ${item.file}${item.line ? `:${item.line}` : ""}` : "";
   return `Review comment${where} by @${n.author}: ${n.body}`;
 }
 
-// Send N to agent: every unresolved thread, its first note, one per paragraph.
 export function threadsText(items) {
   return unresolved(items).map((i) => agentText(i, i.notes[0])).join("\n\n");
 }
