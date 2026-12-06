@@ -1,6 +1,3 @@
-// Pinned recipes: per justfile folder (and machine), in shared("nr.just.pins")
-// = { "<machine>:<root>" | "<root>": [recipe name, …] }, in the order pinned.
-// Pure: no Herdr import, so node:test runs it.
 
 export const PINS = "nr.just.pins";
 
@@ -25,9 +22,6 @@ export function togglePin(store, key, name) {
   return out;
 }
 
-// The groups and recipes in the justfile's own order (the user's call: not
-// sorted). `order` is `just --summary --unsorted`; a group stands where its
-// first recipe does. Recipes not in `order` follow, in --dump's order.
 export function groupRecipes(recipes, order) {
   const all = Object.values(recipes).filter((r) => !r.private);
   const at = new Map(order.map((name, i) => [name, i]));
@@ -41,8 +35,6 @@ export function groupRecipes(recipes, order) {
   return [...groups.entries()];
 }
 
-// The recipes whose name has `query` (any case); a group left empty goes.
-// Not the doc: two letters are in almost every doc ("te" in "after").
 export function filterGroups(groups, query) {
   const q = query.trim().toLowerCase();
   if (!q) return groups;
@@ -51,8 +43,6 @@ export function filterGroups(groups, query) {
     .filter(([, recipes]) => recipes.length);
 }
 
-// The pinned recipes, in pin order, and the groups without them (a group
-// left empty goes). A pinned name the justfile no longer has is skipped.
 export function splitPinned(groups, pins) {
   const byName = new Map(groups.flatMap(([, recipes]) => recipes.map((r) => [r.name, r])));
   const pinned = pins.map((n) => byName.get(n)).filter(Boolean);

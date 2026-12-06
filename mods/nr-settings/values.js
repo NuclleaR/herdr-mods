@@ -1,6 +1,3 @@
-// Edits of the settings store and checks of the mods' declarations.
-// The store is shared("nr.settings"): { "<mod>": { "<key>": value } }, only
-// values that differ from the default. Every edit returns a new object.
 import { validate, readSetting } from "./settings.js";
 
 const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
@@ -29,12 +26,10 @@ export function resetMod(store, mod) {
   return withMod(store, mod, {});
 }
 
-// A broken stored value is read as the default, so it counts as unchanged.
 export function isChanged(store, mod, spec) {
   return readSetting(store, mod, spec) !== spec.default;
 }
 
-// The installed mods that declare settings, in tab-bar order.
 export function declaredMods(installed, infos) {
   return installed
     .filter((name) => Array.isArray(infos[name]?.settings) && infos[name].settings.length)
@@ -50,8 +45,6 @@ export function declaredMods(installed, infos) {
 const KINDS = ["number", "choice", "action", "key"];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// What is wrong with a mod's declaration in mod-info.json, checked against
-// the specs its code reads (settings-spec.js SETTINGS). [] = nothing.
 export function checkDeclaration(name, info, spec) {
   const errors = [];
   const list = info.settings ?? [];
@@ -72,8 +65,6 @@ export function checkDeclaration(name, info, spec) {
       else if (!validate({ kind: "choice", choices: s.choices.map((c) => c.value) }, s.default).ok) errors.push(`${at(s)}: the default is not a choice`);
     }
     if (s.kind === "action" && (!s.button || !s.action?.command)) errors.push(`${at(s)}: needs button and action {command, args}`);
-    // A hotkey lives in keys.json, not in the mod's code: its default is the
-    // key hm binds (mod-info.json `keys`).
     if (s.kind === "key") {
       if (!s.section || !s.default || !s.binds) errors.push(`${at(s)}: needs section, default and binds`);
       else if (info.keys?.[s.section]?.[s.default] !== s.binds) errors.push(`${at(s)}: differs from mod-info.json keys`);

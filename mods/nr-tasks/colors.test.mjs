@@ -1,4 +1,3 @@
-// node --test mods/nr-tasks/colors.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mix, contrast, readable } from "./colors.js";
@@ -20,7 +19,6 @@ test("readable fades toward the background but keeps 4.5:1", () => {
   const soft = readable(fg, bg, 0.15);
   assert.ok(contrast(soft, bg) >= 4.5);
   assert.notEqual(soft, fg);
-  // Asked to fade too far: it stops where 4.5:1 still holds.
   const far = readable(fg, bg, 0.9);
   assert.ok(contrast(far, bg) >= 4.5);
   assert.ok(contrast(far, bg) < contrast(soft, bg));

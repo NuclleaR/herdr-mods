@@ -1,13 +1,3 @@
-// Reads only what a transcript gained since the last read, on the agent's machine:
-// a transcript runs to tens of MB, too much to read every few seconds.
-//
-// READ: sh -c READ sh <transcript> <bytes already read>. First line: the new byte
-// count, just after the last complete line (a line still being written is left for
-// the next read); "reset" when the file got shorter (read again from 0);
-// "missing" when there is no file. Then one JSON record per user record:
-// {t, meta, summary, c}, c being the text, or the texts of the text parts
-// ([] for a tool result); and per assistant record with text: {t, a: true, c:
-// [texts]}. Sub-agent records (isSidechain) are left out. BSD tools only, for macOS.
 export const READ = [
   'f=$1; from=$2',
   '[ -f "$f" ] || { echo missing; exit 0; }',
@@ -28,10 +18,6 @@ export const READ = [
     + ' else empty end\'',
 ].join("\n");
 
-// FIND: sh -c FIND sh <terminal id on its machine>. Prints the transcript of the
-// Claude Code session running in that terminal, or nothing. Herdr's hc names the
-// terminal's foreground process; Claude Code keeps sessions/<pid>.json with the
-// session id, and the transcript is projects/<folder>/<session id>.jsonl.
 export const FIND = [
   'hc=$(command -v hc 2>/dev/null); [ -n "$hc" ] || hc="$HOME/.local/bin/hc"',
   'pid=$("$hc" get "$1" 2>/dev/null | jq -r ".foreground.pid // empty" 2>/dev/null)',
@@ -49,7 +35,7 @@ export function parseRead(stdout) {
   const records = [];
   for (const line of rest) {
     if (!line.trim()) continue;
-    try { records.push(JSON.parse(line)); } catch { /* a broken line is skipped */ }
+    try { records.push(JSON.parse(line)); } catch {}
   }
   const size = /^\d+$/.test(head) ? Number(head) : null;
   return { size, reset: head === "reset", missing: head === "missing", records };

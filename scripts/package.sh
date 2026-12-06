@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Build the release assets: one <mod>.tar.gz per mod (its lib files copied in),
-# patches.tar.gz (patches/ and lib/ for the clones hm builds), index.json with
-# every mod-info.json and every asset's sha256, plus install.sh and hm.
-#   scripts/package.sh v0.1.0 dist
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

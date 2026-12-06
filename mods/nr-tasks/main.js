@@ -1,8 +1,3 @@
-// Side panel: the task list of the agent in the focused terminal. The nr-task.sh
-// hook labels the terminal with the list its Claude Code session wrote
-// (nr.task, nr.todo); without a label the branch names the task. Lists are
-// doc/<task>/TODO*.md and SpecKit's specs/<feature>/tasks.md, read on the
-// terminal's machine. Set up puts the hook on that machine.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, TextView } from "gpui-base";
 import { props, theme, focused, terminals, panes, exec, readTextFile, appHome, run, checking, layout, window, shared } from "herdr";
@@ -10,8 +5,6 @@ import { parseTasks, inlineParts, taskId, taskFolder, taskFiles, stillKnown, isP
 
 const plain = (text) => inlineParts(text).map((p) => p.text).join("");
 
-// Steps a little softer than body text, done ones a little more, both at least
-// 4.5:1 on the background (colors.js); per theme, worked out once.
 let shades = { key: null };
 function stepColors(t) {
   const key = `${t.foreground}|${t.background}`;
@@ -39,8 +32,6 @@ async function lines(cmd, args, opts) {
   }
 }
 
-// The hook as this mod ships it, read once; "" when it can't be read (CHECK then
-// leaves the machine's copy alone).
 let hook = null;
 async function hookText() {
   if (hook === null) {
@@ -49,8 +40,6 @@ async function hookText() {
   return hook;
 }
 
-// The task folder of a terminal: its label, else the branch (rule 2). A
-// superpowers plan is one file of a folder of plans: only that file.
 async function findTask(t, on) {
   const label = t.labels?.["nr.task"];
   const todo = t.labels?.["nr.todo"];
@@ -68,11 +57,8 @@ async function findTask(t, on) {
   return null;
 }
 
-// `known`: the last answer. Its task and hook check stand while the terminal and
-// its label are the same, so a refresh only reads the lists again.
 async function load(address, known) {
   const t = terminals().find((x) => x.address === address);
-  // A closed terminal: nothing to set up, and no machine to set it up on.
   if (!t) return { address, gone: true, on: machineOf(address), hooked: true, task: null, files: [] };
   const on = machineOf(address);
   const label = t.labels?.["nr.task"] ?? null;
@@ -99,16 +85,14 @@ async function load(address, known) {
 
 export default class Tasks extends View {
   init(_props, cx) {
-    this.address = null; // the terminal shown; kept while a non-terminal pane has focus
+    this.address = null;
     this.data = null;
     this.error = null;
     this.busy = false;
     this.request = 0;
-    this.open = {}; // groups folded or unfolded by hand: "path#heading" -> boolean
+    this.open = {};
     this.handle = cx.focus_handle();
-    this.loading = null; // the terminal a load is running for
-    // One refresh interval while the panel is shown, another while hidden
-    // (0 = none); opening it refreshes at once, over the list it already has.
+    this.loading = null;
     this.last = 0;
     this.wasShown = false;
     if (!checking()) cx.timer.every(TICK, (cx) => this.tick(cx));
@@ -125,9 +109,6 @@ export default class Tasks extends View {
     this.wasShown = shown;
   }
 
-  // full: look for the task and the hook again (↻, Set up), not only the lists.
-  // A timer tick while a load for this terminal is still running is skipped, so a
-  // slow machine gets one load at a time and its answer is not thrown away.
   refresh(cx, full = false, tick = false) {
     if (!this.address) return;
     if (tick && this.loading === this.address) return;
@@ -138,7 +119,7 @@ export default class Tasks extends View {
     cx.spawn(async (cx) => {
       try {
         const data = await load(address, known);
-        if (request !== this.request) return; // a newer load (another terminal, ↻) owns the panel
+        if (request !== this.request) return;
         this.data = data;
         cx.notify();
       } finally {
@@ -162,7 +143,6 @@ export default class Tasks extends View {
       } catch (e) {
         error = `${e.message ?? e}`;
       }
-      // Another terminal has focus by now: the error belongs to the old one.
       if (this.address === address) this.error = error;
       this.busy = false;
       this.refresh(cx, true);
@@ -174,8 +154,6 @@ export default class Tasks extends View {
     run("tab.new", { name: file.name, mod: "nr-preview", props: { file: file.path, on: this.data?.on ?? null, cwd: this.data?.task?.root ?? null, line: null, terminal: this.address } });
   }
 
-  // The text is a TextView, so it can be selected and copied; it renders the
-  // step's Markdown and wraps between words by itself.
   step(s, t, key) {
     return h_flex().gap(6).items_start().pl(8 + s.depth * 14).pr(8).py(2).min_w(0)
       .text_color(s.done ? stepColors(t).done : stepColors(t).open)
@@ -241,7 +219,6 @@ export default class Tasks extends View {
           .child(this.busy ? svg("mods/workspace-chrome/spinner.svg").size(14).text_color(t.accent).spin(900) : "↻")))
       .when(Boolean(folder), (e) => e.child(h_flex().px(14).pb(6).gap(4).items_center().min_w(0).text_size(11).text_color(t.dim)
         .child(div().flex_shrink_1().min_w(0).truncate().child(`${folder}${d.task.by === "branch" ? " · by branch" : ""}${d.on ? ` · ${d.on}` : ""}`))
-        // Found by the branch while the hook is missing: the hook is one word away, not a box over the list.
         .when(!d.hooked, (e) => e.child(div().id("tasks-setup-link").flex_none().cursor_pointer().text_color(t.accent)
           .hover((s) => s.underline()).tooltip("Put the hook on this machine, so each session shows its own task")
           .on_click((_e, cx) => { this.setUp(cx); cx.notify(); })

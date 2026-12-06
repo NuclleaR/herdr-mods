@@ -1,5 +1,3 @@
-// node --test mods/nr-tasks/hook.test.mjs
-// Runs nr-task.sh with a stub hc that logs its arguments.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

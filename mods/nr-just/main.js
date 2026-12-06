@@ -1,6 +1,3 @@
-// Right-side panel: the recipes of the justfile above the focused terminal, which
-// the nr-tabs mod shares as "nr.just". ▶ runs one (below, or in a tab: Mod
-// settings); a click on a row only unfolds it; 📌 pins it to the top, per project.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState } from "gpui-base";
 import { props, run, shared, setShared, theme } from "herdr";
@@ -9,10 +6,6 @@ import { execTool } from "./exec-tool.js";
 import { KEY, readSetting } from "./settings.js";
 import { MOD, RUN_IN } from "./settings-spec.js";
 
-// terminal.open runs its argv directly: without an interactive shell mise is not
-// active, and the pane would close with the recipe. So the recipe runs inside one,
-// and that shell stays for what comes after. The trap keeps this wrapper alive
-// through Ctrl-C; the child shell gets the default back.
 const RUN_IN_SHELL = 'trap : INT; "${SHELL:-sh}" -ic "$1"; exec "${SHELL:-sh}" -i';
 
 const PARAM_PREFIX = { star: "*", plus: "+", singular: "" };
@@ -22,7 +15,6 @@ function paramLabel(param) {
   return param.default === null ? label : `${label}=${param.default}`;
 }
 
-// A `|` outside any brackets separates alternatives.
 function splitAlternatives(usage) {
   const parts = [""];
   let depth = 0;
@@ -35,9 +27,6 @@ function splitAlternatives(usage) {
   return parts.map((part) => part.trim());
 }
 
-// Just has no notion of subcommands, so they are read from the usage in a recipe's
-// doc: `just proxy [up|down]` or `just user gen [OPTIONS] | del USER_ID`. Without a
-// `|` it is only an example, as in `just web test src/components`.
 function subcommands(recipe) {
   const usage = recipe.doc?.match(new RegExp("`just\\s+" + recipe.name + "\\s+([^`]*)`"))?.[1].trim();
   if (!usage?.includes("|")) return [];
@@ -55,7 +44,6 @@ async function fetchRecipes({ root, on }) {
   try {
     [result, summary] = await Promise.all([
       execTool("just", ["--dump", "--dump-format", "json"], { cwd: root, on }),
-      // --dump sorts by name; this is the justfile's order
       execTool("just", ["--summary", "--unsorted"], { cwd: root, on }),
     ]);
   } catch (error) {
@@ -89,7 +77,6 @@ export default class MyJust extends View {
     this.loading = true;
     cx.spawn(async (cx) => {
       const { groups, error } = await fetchRecipes(just);
-      // Another project was picked meanwhile: its answer is the one to show.
       if (request !== this.request) return;
       if (groups) this.groups = groups;
       this.error = error;
@@ -98,7 +85,6 @@ export default class MyJust extends View {
     });
   }
 
-  // The shell parses the typed arguments, so `--grep "a b"` works as usual.
   start(name, args) {
     this.asking = null;
     run("terminal.open", {
@@ -109,8 +95,6 @@ export default class MyJust extends View {
     });
   }
 
-  // A click on a row only unfolds it (the whole doc, the subcommands, the
-  // parameters field and ▶ Run): nothing runs by accident. Again folds it.
   unfold(recipe, cx) {
     if (this.asking === recipe.name) this.asking = null;
     else this.ask(recipe, "", null, false);
@@ -125,8 +109,6 @@ export default class MyJust extends View {
     if (focus) this.input?.focus();
   }
 
-  // ▶: a recipe without parameters runs; one with parameters unfolds and
-  // takes the arguments first, unless it is unfolded already.
   runRecipe(recipe, cx) {
     if (this.asking === recipe.name) this.start(recipe.name, this.input?.value() ?? "");
     else if (recipe.parameters.length) this.ask(recipe, "", null);
@@ -147,14 +129,11 @@ export default class MyJust extends View {
     cx.notify();
   }
 
-  // A small chip under a recipe's name: its parameters, its subcommands.
   chip(t, text) {
     return div().flex_none().h(20).px(6).flex().items_center().rounded(5).border_1().border_color(t.border).bg(t.background)
       .text_size(10.5).text_color(t.muted).child(text);
   }
 
-  // One recipe as a card, after Herdr's Quick Actions: an icon tile, the name
-  // with its doc and chips, then ▷ Run and 📌. A click on the card unfolds it.
   row(recipe, t, pinned) {
     const open = this.asking === recipe.name;
     const subs = subcommands(recipe);
@@ -179,8 +158,6 @@ export default class MyJust extends View {
             .tooltip(recipe.parameters.length && !open ? "Run (asks for its parameters first)" : "Run")
             .on_click(stop((cx) => this.runRecipe(recipe, cx)))
             .child("▷ Run"))
-          // Pinned: 📌 in a lit box; not pinned: a faint 📌 with no box. A dim emoji
-          // alone was too close to the lit one (the user's complaint)
           .child(div().id(`just-pin-${recipe.name}`).size(28).flex().items_center().justify_center().rounded(7).cursor_pointer()
             .text_size(12).border_1()
             .when(pinned, (e) => e.bg(t.raised).border_color(t.accent))
@@ -214,7 +191,6 @@ export default class MyJust extends View {
     const pins = pinsOf(shared(PINS), pinKey(shared("nr.just")));
     const { pinned, rest } = splitPinned(filterGroups(this.groups, this.search.value()), pins);
     const sections = [...(pinned.length ? [["📌 Pinned", pinned, true]] : []), ...rest.map(([g, rs]) => [g, rs, false])];
-    // bare: drawn flat on the sheet, as Herdr's own panels since 0.1.20
     const bare = props()?.bare === true;
     return v_flex().id("nr-just").track_focus(this.handle)
       .on_key_down((e, cx) => {
@@ -238,8 +214,6 @@ export default class MyJust extends View {
         .child(div().flex_none().text_size(12).child("🔍"))
         .child(Input.new(this.search).flex_1().h_full().text_size(12.5).text_color(t.foreground))))
       .child(v_flex().id("just-list").flex_1().min_h(0).overflow_y_scrollbar().px(10).py(8).gap(6)
-        // A line between sections, above all between pinned and not pinned: recipes
-        // without a group have no heading and ran on from "📌 Pinned" (the user's call)
         .children(sections.map(([group, recipes, isPinned], i) => v_flex().flex_none().gap(6).pb(4)
           .when(i > 0, (e) => e.pt(8).child(div().h(sections[i - 1][2] ? 2 : 1).mb(6).bg(sections[i - 1][2] ? t.input : t.border)))
           .when(Boolean(group), (e) => e.child(div().px(2).pt(2).text_size(13.5).font_semibold().text_color(t.foreground).child(group)))

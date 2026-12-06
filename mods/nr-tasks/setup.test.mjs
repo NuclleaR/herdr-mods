@@ -1,5 +1,3 @@
-// node --test mods/nr-tasks/setup.test.mjs
-// Runs SETUP and CHECK against a temporary HOME.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

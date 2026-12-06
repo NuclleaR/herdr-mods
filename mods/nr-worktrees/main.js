@@ -1,7 +1,3 @@
-// Right-side panel: the git worktrees of the focused terminal's repo, which the
-// nr-tabs mod shares as "nr.git". The one that terminal is in is highlighted and
-// cannot be deleted; any other linked worktree can, after a confirmation that says
-// what goes with it. Its branch goes too only when merged, by its MR or PR or by git.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { checking, exec, focused, home, notify, panes, props, run, shared, spaces, theme } from "herdr";
@@ -15,7 +11,6 @@ import { KEY, readSetting } from "./settings.js";
 import { TICK, due } from "./poll.js";
 import { MOD, REFRESH, FETCH_TIMEOUT } from "./settings-spec.js";
 
-// The focused terminal's folder: which worktree is the current one.
 function focusedCwd() {
   const space = spaces().find((s) => s.active), f = focused();
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
@@ -35,11 +30,8 @@ async function must(git, args) {
   return r.out;
 }
 
-// glab and gh run here, with this machine's logins: the PATH a terminal has.
 const runTool = (tool, args) => execTool(tool, args);
 
-// Fresh origin/main for the git merge check. Runs every refresh, so it must never
-// prompt: BatchMode makes ssh fail instead of asking for a passphrase or a host key.
 async function fetchBase(common, on, base) {
   try {
     await execTool("git", ["-c", "core.sshCommand=ssh -o BatchMode=yes", "fetch", "--quiet", "origin", base.slice("origin/".length)],
@@ -61,11 +53,8 @@ export default class MyWorktrees extends View {
     this.reset(null);
     this.loading = false;
     this.request = 0;
-    // Path of the row whose check or delete is running.
     this.busy = null;
-    // `herdr-app check` runs init for real and would leave the timer stranded
     if (checking()) return;
-    // The interval follows Mod settings: read on every tick
     this.last = Date.now();
     cx.timer.every(TICK, (cx) => {
       const now = Date.now();
@@ -79,20 +68,14 @@ export default class MyWorktrees extends View {
   reset(repo) {
     this.repo = repo;
     this.worktrees = [];
-    // Worktree path -> MergeState plus the `head` it was worked out for.
     this.states = new Map();
-    // Worktree path -> uncommitted changes in it, for the row's chip.
     this.changes = new Map();
-    // What the last refresh learned, to work out a state again for a moved branch.
     this.mrs = new Map();
     this.base = null;
     this.noun = null;
-    // A refresh's problem (forge, git) and a delete's, kept apart so a refresh
-    // does not wipe why a delete failed.
     this.error = null;
     this.actionError = null;
     this.note = null;
-    // { path, changes, stray, others, space, spaceName, head, state, changed } while a row asks.
     this.confirm = null;
   }
 
@@ -108,12 +91,10 @@ export default class MyWorktrees extends View {
         const list = parseWorktrees(await must(git, ["worktree", "list", "--porcelain"]));
         const homeDir = await homeOf(repo.on);
         if (!fresh()) return;
-        // Rows first, their badges say "Checking…" until the slow part is done.
         this.worktrees = list;
         this.homeDir = homeDir;
         cx.notify();
 
-        // One git status per worktree, side by side; a folder git cannot read counts as none.
         const counts = await Promise.all(list.map((wt) =>
           wt.prunable ? 0 : countChanges(gitAt(wt.path, repo.on)).catch(() => 0)));
         if (!fresh()) return;
@@ -128,7 +109,6 @@ export default class MyWorktrees extends View {
         const rows = list.filter(hasState);
         let mrs = new Map(), forgeError = null;
         if (repo.forge) ({ mrs, error: forgeError } = await fetchMergeRequests(runTool, repo.forge, rows.map((wt) => wt.branch)));
-        // "no MR found" only when the forge was actually asked.
         const noun = repo.forge && !forgeError ? (repo.forge.forge === "github" ? "PR" : "MR") : null;
         const states = new Map();
         for (const wt of rows) {
@@ -145,7 +125,6 @@ export default class MyWorktrees extends View {
     });
   }
 
-  // How the worktree is right now, in the terms the confirmation speaks.
   async snapshot(wt, repo) {
     const at = gitAt(wt.path, repo.on);
     const space = spaceOf(wt.path, this.worktrees, repo.on) ?? null;
@@ -160,9 +139,6 @@ export default class MyWorktrees extends View {
     };
   }
 
-  // The merge state for the branch as it is at `head`: the refresh's one while the
-  // branch has not moved since, else worked out again, so a commit made after the
-  // badge said "Merged" is never deleted with the branch.
   async stateFor(wt, head, repo) {
     if (!wt.branch) return null;
     const known = this.states.get(wt.path);
@@ -208,12 +184,8 @@ export default class MyWorktrees extends View {
           const git = gitAt(repo.common, repo.on);
           if (wt.prunable) await must(git, ["worktree", "prune"]);
           else await must(git, ["worktree", "remove", ...(decision === "force" ? ["--force"] : []), wt.path]);
-          // Only once git has removed it: a refused removal must not kill the space's terminals.
-          // Confirmed already: the confirmation named this space, and a second question from
-          // Herdr, if declined, would leave the space on a folder that is gone.
           if (now.space) run("space.close", { id: now.space, confirmed: true });
           this.confirm = null;
-          // The head did not move since the confirmation, so its state still holds.
           if (wt.branch && confirm.state?.merged) {
             await must(git, ["branch", "-D", wt.branch]);
           } else if (wt.branch) {
@@ -259,7 +231,6 @@ export default class MyWorktrees extends View {
   row(wt, current, t) {
     const isCurrent = wt.path === current;
     const state = this.states.get(wt.path);
-    // git refuses a locked worktree even with one --force: the chip says why there is no button.
     const deletable = !wt.main && !isCurrent && !wt.locked;
     const confirm = deletable && this.confirm?.path === wt.path ? this.confirm : null;
     const kind = { ok: t.ansi2, warn: t.blocked, muted: t.dim };
@@ -282,7 +253,6 @@ export default class MyWorktrees extends View {
         .when(!state && hasState(wt), (e) => e.child(div().flex_none().text_size(11).text_color(t.dim).child("Checking…"))))
       .child(div().truncate().text_size(11).text_color(t.dim).child(this.tilde(wt.path)));
 
-    // Side by side with `head`, not inside it: a click here must never open the space.
     const actions = this.busy === wt.path
       ? h_flex().gap(4).items_center()
         .child(svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.accent).spin(900))
@@ -319,9 +289,8 @@ export default class MyWorktrees extends View {
       this.refresh(cx);
     }
     const current = currentWorktree(this.worktrees, focusedCwd());
-    this.where = places(this.repo?.on ?? null); // read once for every row's spaceOf
+    this.where = places(this.repo?.on ?? null);
     const error = this.actionError || this.error;
-    // bare: drawn flat on the sheet, as Herdr's own panels since 0.1.20
     const bare = props()?.bare === true;
     return v_flex().id("nr-worktrees").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
       .when(!bare, (el) => el.rounded(10).bg(t.background).border_1().border_color(t.border))

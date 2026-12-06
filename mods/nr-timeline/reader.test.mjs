@@ -1,5 +1,3 @@
-// node --test mods/nr-timeline/reader.test.mjs
-// Runs READ with sh on transcripts in a temp folder.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -9,8 +7,6 @@ import { join } from "node:path";
 import { mkdirSync, chmodSync } from "node:fs";
 import { READ, FIND, parseRead } from "./reader.js";
 
-// A machine: a stub hc that reports `pid` as t5's foreground, and Claude Code's
-// session file for that pid.
 function machine({ pid = 4242, session = "abc-123", transcript = true } = {}) {
   const home = mkdtempSync(join(tmpdir(), "nr-timeline-home-"));
   mkdirSync(join(home, "bin"));

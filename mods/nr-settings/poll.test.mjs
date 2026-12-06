@@ -22,7 +22,6 @@ test("pollDue", () => {
   assert.equal(pollDue({ ...base, shown: false, wasShown: false, hidden: 300, last: 300_000 }), true);
   assert.equal(pollDue({ ...base, shown: true, wasShown: true, last: 598_000 }), false);
   assert.equal(pollDue({ ...base, shown: true, wasShown: true, last: 597_000 }), true);
-  // 0 = off while open too: only the refresh on opening
   assert.equal(pollDue({ ...base, open: 0, shown: true, wasShown: true }), false);
   assert.equal(pollDue({ ...base, open: 0, shown: true, wasShown: false }), true);
 });

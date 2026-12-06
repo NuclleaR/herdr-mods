@@ -1,29 +1,17 @@
-// The GitLab MR or GitHub PR behind each worktree branch, in one GraphQL request
-// for all of them. Imports nothing from Herdr, so plain `node --test` can run it:
-// the panel hands in `run`, which starts glab or gh on this computer, like nr-prs
-// does, whichever machine the repo is on. Hosts and logins come from their own config.
-
-/** @typedef {import("./git.js").MR} MR */
-/** @typedef {{ forge: "gitlab" | "github", host: string | null, path: string }} Forge */
-/** @typedef {(tool: string, args: string[]) => Promise<{ code: number, stdout: string, stderr: string }>} Run */
-
 const q = (value) => JSON.stringify(value);
 
 export function gitlabQuery(path, branches) {
   return `query { project(fullPath: ${q(path)}) { mergeRequests(sourceBranches: ${q(branches)}, sort: UPDATED_DESC, first: 100) { nodes { iid state sourceBranch diffHeadSha webUrl } } } }`;
 }
 
-// One alias per branch: pullRequests filters by a single head branch only.
 export function githubQuery(owner, name, branches) {
   const prs = branches.map((branch, i) =>
     `b${i}: pullRequests(headRefName: ${q(branch)}, first: 1, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { number state headRefOid url } }`);
   return `query { repository(owner: ${q(owner)}, name: ${q(name)}) { ${prs.join(" ")} } }`;
 }
 
-// "locked" is GitLab's state while a merge is being made.
 const GITLAB_STATE = { opened: "open", locked: "open", merged: "merged", closed: "closed" };
 
-/** @returns {Map<string, MR>} by branch; newest first, so the first one seen wins */
 export function parseGitlab(json) {
   const mrs = new Map();
   for (const mr of json.data.project.mergeRequests.nodes) {
@@ -33,7 +21,6 @@ export function parseGitlab(json) {
   return mrs;
 }
 
-/** @returns {Map<string, MR>} by branch */
 export function parseGithub(json, branches) {
   const mrs = new Map();
   branches.forEach((branch, i) => {
@@ -55,12 +42,6 @@ const FORGES = {
   },
 };
 
-/**
- * @param {Run} run
- * @param {Forge} forge
- * @param {string[]} branches
- * @returns {Promise<{ mrs: Map<string, MR>, error: string | null }>}
- */
 export async function fetchMergeRequests(run, forge, branches) {
   const { tool, query, parse } = FORGES[forge.forge];
   if (!branches.length) return { mrs: new Map(), error: null };

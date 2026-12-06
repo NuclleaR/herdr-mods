@@ -1,17 +1,3 @@
-// Right-side panel: the dev servers and containers listening on the machine of the
-// focused terminal. A server is a runtime (node, bun, deno, python, ruby, java,
-// php) listening on TCP; it goes under the space whose folder it runs in, found
-// from its working folder. Other processes (Claude Code, VS Code, adb, sshd) are
-// not shown: they run in project folders too, so the folder alone can't tell them
-// apart. Containers come from docker/podman's published ports.
-//
-// ↗ opens http://<machine>:<port> (localhost for this computer) in the browser
-// nr-links.json picks; 📋 copies that URL; 🛑 stops the server (SIGTERM), after a
-// confirmation in the row. A server that listens on 127.0.0.1 only can't be
-// reached by the machine's address: on another machine it is marked
-// "localhost only" and has no ↗.
-//
-// Linux lists through `ss`, macOS through `lsof`.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { checking, exec, focused, props, spaces, theme } from "herdr";
@@ -21,7 +7,6 @@ import { openUrl } from "./open-link.js";
 const RUNTIME = /^(node|bun|deno|python|ruby|java|php)/i;
 const ENGINES = ["docker", "podman"];
 
-// Each pid's working folder, one "pid<TAB>folder" line each.
 const CWDS = `for p; do
   if [ -e "/proc/$p/cwd" ]; then d=$(readlink "/proc/$p/cwd")
   else d=$(lsof -a -d cwd -p "$p" -Fn 2>/dev/null | sed -n 's/^n//p')
@@ -29,7 +14,6 @@ const CWDS = `for p; do
   printf '%s\\t%s\\n' "$p" "$d"
 done`;
 
-// The same machine the tabs mod's location() picks for the focused terminal.
 function machine() {
   const f = focused(), space = spaces().find((s) => s.active);
   if (f?.pane === null) return f.terminal?.includes("/") ? f.terminal.split("/")[0] : null;
@@ -38,13 +22,11 @@ function machine() {
 
 const loopback = (addr) => /^(127\.|\[?::1\]?$|localhost$)/.test(addr);
 
-// "127.0.0.1:5173", "[::1]:5173", "*:5173" -> { addr, port }
 function splitAddress(text) {
   const at = text.lastIndexOf(":");
   return { addr: text.slice(0, at).replace(/%.*$/, ""), port: Number(text.slice(at + 1)) };
 }
 
-// `ss -ltnpH`: only sockets whose process we may see carry users:(("name",pid=N,…)).
 function parseSs(stdout) {
   const out = [];
   for (const line of stdout.split("\n")) {
@@ -57,7 +39,6 @@ function parseSs(stdout) {
   return out;
 }
 
-// `lsof -nP -iTCP -sTCP:LISTEN -Fpcn`: p<pid>, c<command>, then n<address> per socket.
 function parseLsof(stdout) {
   const out = [];
   let pid = 0, name = "";
@@ -73,17 +54,12 @@ async function listSockets(on) {
   try {
     const r = await execTool("ss", ["-ltnpH"], { on });
     if (r.code === 0) return parseSs(r.stdout);
-  } catch {
-    // no ss: macOS
-  }
+  } catch {}
   const r = await execTool("lsof", ["-nP", "-iTCP", "-sTCP:LISTEN", "-Fpcn"], { on });
-  // lsof exits 1 when nothing matched
   if (r.code !== 0 && r.stdout.trim()) throw new Error(r.stderr.trim() || `lsof exited with ${r.code}`);
   return parseLsof(r.stdout);
 }
 
-// One row per server process and port: IPv4 and IPv6 sockets of the same port
-// are one row, reachable when any of them is.
 function servers(sockets) {
   const rows = new Map();
   for (const s of sockets) {
@@ -105,7 +81,6 @@ async function workingFolders(pids, on) {
   }));
 }
 
-// "0.0.0.0:27017->27017/tcp, :::27017->27017/tcp" -> one entry per host port.
 function publishedPorts(text) {
   const rows = new Map();
   for (const m of (text ?? "").matchAll(/(?:(\[[^\]]*\]|[^\s,]*):)?(\d+)->\d+\/tcp/g)) {
@@ -133,7 +108,6 @@ async function containers(on) {
   return lists.flat();
 }
 
-// The space a folder belongs to: the deepest space folder that holds it.
 function spaceOf(dir, on) {
   if (!dir) return null;
   const inside = (folder) => folder && (dir === folder || dir.startsWith(`${folder}/`));
@@ -141,7 +115,6 @@ function spaceOf(dir, on) {
     .sort((a, b) => b.folder.length - a.folder.length)[0] ?? null;
 }
 
-// [title, rows]: spaces in their order, then servers in no space, then containers.
 async function fetchPorts(on) {
   const [sockets, boxes] = await Promise.all([listSockets(on), containers(on)]);
   const rows = servers(sockets);
@@ -169,15 +142,13 @@ export default class Ports extends View {
     this.error = null;
     this.loading = false;
     this.request = 0;
-    // The machine shown; undefined until the first render picks one.
     this.on = undefined;
-    this.confirm = null; // key of the row asking "stop?"
+    this.confirm = null;
     this.stopping = new Set();
     this.copied = null;
   }
 
   refresh(cx) {
-    // `herdr-app check` would run ss for real and strand the task
     if (checking()) return;
     const on = this.on;
     const request = ++this.request;
@@ -189,7 +160,6 @@ export default class Ports extends View {
       } catch (e) {
         error = `Could not list ports: ${e.message ?? e}`;
       }
-      // Another machine was picked meanwhile: its answer is the one to show.
       if (request !== this.request) return;
       this.groups = groups;
       this.error = error;
@@ -202,7 +172,6 @@ export default class Ports extends View {
     return `http://${this.on ?? "localhost"}:${row.port}`;
   }
 
-  // Reachable by the machine's address, or this computer's own server.
   reachable(row) {
     return !row.local || this.on === null;
   }
@@ -287,7 +256,6 @@ export default class Ports extends View {
       this.refresh(cx);
     }
     const count = this.groups.reduce((n, [, rows]) => n + rows.length, 0);
-    // bare: drawn flat on the sheet, as Herdr's own panels since 0.1.20
     const bare = props()?.bare === true;
     return v_flex().id("nr-ports")
       .size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)

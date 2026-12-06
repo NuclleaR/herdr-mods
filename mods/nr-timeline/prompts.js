@@ -1,11 +1,5 @@
-// Prompts and the agent's replies from transcript records (reader.js). Nothing
-// here imports Herdr, so node --test runs it.
-
 const NOT_TYPED = [/^<local-command-/, /^<command-message>/, /^\[Request interrupted by user/, /^<system-reminder>/];
 
-// One user record as READ prints it: {t, meta, summary, c}. A prompt is text the
-// person typed: not a tool result (no text parts), meta record, compaction
-// summary, command output or interrupt note.
 export function promptOf(record) {
   if (!record || record.a || record.meta || record.summary) return null;
   const text = (Array.isArray(record.c) ? record.c.join("\n") : `${record.c ?? ""}`).trim();
@@ -20,9 +14,6 @@ export function promptOf(record) {
   return { text, at, reply: "" };
 }
 
-// The list after more records: a prompt starts an entry, the agent's text
-// ({a: true, c: [texts]}) goes to the entry before it, parts a blank line apart.
-// Returns a new list; the one passed in is not changed.
 export function addRecords(prompts, records) {
   const out = prompts.slice();
   for (const r of records) {

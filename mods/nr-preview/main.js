@@ -1,7 +1,3 @@
-// The file a Ctrl+click opened (link.js), read-only, in a tab of its own:
-// Herdr's code view with selection and copy, Markdown as a document with its
-// source a click away, search, and → Agent, which pastes the selection into the
-// terminal the path was clicked in. Props: {file, on, cwd, line, terminal}.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, TextView, InputState, Input } from "gpui-base";
 import { props, readTextFile, theme, settings, terminals, panes, focused, run, notify, checking } from "herdr";
@@ -10,7 +6,6 @@ import {
   candidates, absolute, relative, extension, isMarkdown, lineOf, lineRange, matches, nextMatch, snippet,
 } from "./text.js";
 
-// As Herdr's Files preview: past this the text is cut and says so.
 const MOST = 400000;
 let keysBound = false;
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", cjs: "js", toml: "yaml", jsonc: "json", svelte: "html", vue: "html", md: "markdown", mdx: "markdown" };
@@ -18,13 +13,13 @@ const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", 
 export default class Viewer extends View {
   init(_props, cx) {
     this.p = props() ?? {};
-    this.path = null; // the file read, absolute
+    this.path = null;
     this.text = null;
     this.cut = false;
     this.note = "Loading…";
-    this.code = null; // EditorState, made on first need
-    this.doc = false; // Markdown shown as a document
-    this.docSelection = null; // the TextView's settled selection
+    this.code = null;
+    this.doc = false;
+    this.docSelection = null;
     this.found = [];
     this.at = -1;
     this.copied = false;
@@ -32,10 +27,6 @@ export default class Viewer extends View {
     this.find = InputState.new({ placeholder: "Find" });
     this.find.on("change", (_e, cx) => { this.search(cx); cx.notify(); });
     this.find.on("submit", (e, cx) => { this.step(Boolean(e.shift), cx); cx.notify(); });
-    // Ctrl+F as a key binding: the focused editor binds the chord to its own search
-    // (context "Input" or "Editor"), so a binding in the viewer alone loses. One
-    // inside the editor's context, under NrPreview, is as deep and added later, so
-    // it wins there and nowhere else; its action bubbles up to the viewer.
     if (!keysBound) {
       cx.bind_keys(["ctrl-f", "cmd-f"].flatMap((keystroke) =>
         ["NrPreview", "NrPreview > Input", "NrPreview > Editor"].map((context) => ({ keystroke, action: "nr-preview-find", context }))));
@@ -46,9 +37,6 @@ export default class Viewer extends View {
     cx.spawn(async (cx) => { await this.load(cx); cx.notify(); });
   }
 
-  // The pane header says the file's path from the folder it was opened in, not
-  // "nr-preview". Its pane is the focused one once it is drawn (a new tab takes
-  // focus, not yet in init); a pane someone named keeps its name.
   namePane() {
     if (this.named || checking() || !this.path) return;
     const f = focused();
@@ -56,13 +44,11 @@ export default class Viewer extends View {
     if (!pane) return;
     this.named = true;
     if (pane.name) return;
-    try { run("pane.rename", { pane: pane.pane, name: relative(this.path, this.p.cwd) }); } catch { /* the pane is gone */ }
+    try { run("pane.rename", { pane: pane.pane, name: relative(this.path, this.p.cwd) }); } catch {}
   }
 
   async load(cx) {
     const { file, on, cwd, line } = this.p;
-    // A remote click gives the text as written: maybe relative, maybe with a
-    // full stop after it.
     const tries = on ? candidates(absolute(file, cwd)) : [file];
     for (const path of tries) {
       let text = null;
@@ -76,9 +62,7 @@ export default class Viewer extends View {
       break;
     }
     if (this.text === null) { this.note = `${tries[tries.length - 1]} is not a file${on ? ` on ${on}` : ""}`; return; }
-    // A TextView can't be scrolled to a line: a Markdown file clicked at a line opens as source.
     this.doc = isMarkdown(this.path) && !line;
-    // The cursor at the line's start, nothing selected: the line is only brought mid-view.
     const at = (r) => ({ start: r.start, end: r.start });
     if (!this.doc) this.showCode(line ? at(lineRange(this.text, line)) : null, cx);
   }
@@ -94,26 +78,20 @@ export default class Viewer extends View {
     return this.code;
   }
 
-  // Code mode, with a range selected once the editor is drawn.
   showCode(range, cx) {
     this.doc = false;
     this.makeCode();
     if (range) cx.timer.after(50, (cx) => this.reveal(range, cx, true));
   }
 
-  // Selects a range with its line mid-view. The editor only scrolls a selection
-  // into sight, so the line half a view below goes first, then the range.
-  // this.rows: the view's height in lines, measured by render.
   reveal(range, cx, focus = false) {
     const below = lineRange(this.text, lineOf(this.text, range.start) + Math.max(1, Math.floor((this.rows ?? 30) / 2))).start;
     this.code?.set_selected_range({ start: below, end: below });
-    // Focus after the final range: an editor without focus doesn't paint its selection.
     cx.timer.after(30, (cx) => { this.code?.set_selected_range(range); if (focus) this.code?.focus(); cx.notify(); });
   }
 
   close() { this.code?.release(); this.code = null; }
 
-  // What is selected: the text, and its lines when they are known.
   selection() {
     if (this.text === null) return null;
     if (!this.doc && this.code) {
@@ -128,7 +106,6 @@ export default class Viewer extends View {
     return { text: this.text.slice(s.range.start, s.range.end), from: lineOf(this.text, s.range.start), to: lineOf(this.text, s.range.end) };
   }
 
-  // The selection as a snippet, or the path alone when nothing is selected.
   snippet() {
     const s = this.selection();
     return snippet({ path: relative(this.path, this.p.cwd), text: s?.text ?? "", from: s?.from, to: s?.to });
@@ -145,7 +122,6 @@ export default class Viewer extends View {
       cx.write_to_clipboard(this.snippet());
       return;
     }
-    // hc can only type with Enter: the clipboard carries it, unsent, and keeps it.
     cx.write_to_clipboard(this.snippet());
     run("pane.focus", { terminal: this.p.terminal });
     run("terminal.paste");
@@ -172,8 +148,6 @@ export default class Viewer extends View {
     if (this.at >= 0 && !this.doc && cx) this.reveal(this.found[this.at], cx);
   }
 
-  // Enter and Shift+Enter in the find field. A document can't scroll to a match,
-  // so Enter there goes to the source at that match.
   step(back, cx) {
     if (!this.found.length) return;
     if (this.doc) { this.showCode(this.found[this.at], cx); return; }
@@ -203,7 +177,6 @@ export default class Viewer extends View {
   render() {
     this.namePane();
     const t = theme(), md = this.path && isMarkdown(this.path), alive = this.terminalAlive();
-    // About the code view's height in lines: the window less the tab bar and toolbar.
     this.rows = Math.floor((window.viewport_size().height - 120) / window.line_height());
     const name = this.path ?? this.p.file ?? "";
     const count = this.find.value() ? (this.found.length ? `${this.at + 1}/${this.found.length}` : "0") : "";

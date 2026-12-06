@@ -1,16 +1,9 @@
-// A fork of Herdr's own Changes panel (mods/changes/main.js), shown in its place
-// in nr-layout. Added: per-file stage (+), unstage (−) and discard (↺, after a
-// confirmation in the row), an Edit button over the diff that opens the file in
-// the text editor in a new tab, and a commit of what is staged plus every tracked change
-// (`git commit -a`), which leaves untracked files alone until they are staged.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list } from "gpui-base";
 import { spaces, panes, focused, readTextFile, watchFolder, theme, settings, window, checking, notify, props } from "herdr";
 import { openInEditor } from "./editor.js";
-// git from the PATH a terminal has (mise, ~/.local/bin), not only the plain one
 import { execTool as exec } from "./exec-tool.js";
 
-// The panels share data in one VM, but their host tasks belong to separate copies.
 const scans = globalThis[Symbol.for("herdr.repoStatus.v2")] ??= new Map();
 
 async function repoStatus(root, on, { after, visiting, urgent, allowInactive }, cx, current) {
@@ -27,7 +20,7 @@ async function repoStatus(root, on, { after, visiting, urgent, allowInactive }, 
       if (!allowInactive && window()?.active === false) return null;
       const next = {};
       next.task = cx.spawn(async cx => {
-        await cx.sleep(25); // Let both listeners for a watch batch join before starting Git.
+        await cx.sleep(25);
         if (!allowInactive && window()?.active === false) return;
         next.started = Date.now();
         try {
@@ -45,17 +38,14 @@ async function repoStatus(root, on, { after, visiting, urgent, allowInactive }, 
       scans.set(repo, next);
       scan = next;
     }
-    // Resume through our own host task, so another copy's close cannot cancel our follow-up work.
     while (current() && !scan.pollAt && !scan.task.is_done()) await cx.sleep(50);
     if (!current()) return null;
-    if (!scan.pollAt) continue; // The scanning copy closed or reloaded.
+    if (!scan.pollAt) continue;
     return scan;
   }
   return null;
 }
 
-// A mod tab (nr-preview) has no folder: while one has focus in the same space,
-// the last folder stands instead of the space's.
 let last = null;
 function location() {
   const space = spaces().find((s) => s.active), f = focused();
@@ -66,13 +56,10 @@ function location() {
   return last;
 }
 const key = () => JSON.stringify(location());
-// Reads write nothing under .git (no index refresh or lock, no fsmonitor cookie):
-// the folder watch would see it, and every refresh would start the next one.
 const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
 const countLines = (text) => text ? text.split("\n").length - Number(text.endsWith("\n")) : 0;
 const wideGlyph = /[\p{Ideographic}\p{Emoji_Presentation}\p{Extended_Pictographic}\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\ufe10-\ufe19\ufe30-\ufe6f\uff01-\uff60\uffe0-\uffe6]/gu;
 
-// Keep room for spacing marks and give wide glyphs at least two columns.
 function displayColumns(text) {
   let columns = text.length;
   for (const glyph of text.match(wideGlyph) ?? []) {
@@ -81,13 +68,10 @@ function displayColumns(text) {
   return columns;
 }
 
-// The diff was laid out for 11px text: 20px rows, 7px characters.
 const rowHeight = size => Math.ceil(size * 1.8), charWidth = size => size * 0.64;
 
-// Text draws a tab as nothing: pad each to the next 4-column stop.
 const untab = (text) => text.replace(/[^\t]*\t/g, (s) => s.slice(0, -1).padEnd((s.length - 1) - (s.length - 1) % 4 + 4));
 
-// Numbers each diff line once, so a frame only draws the rows on screen.
 function diffRows(lines) {
   let old = 0, next = 0;
   return lines.map((line) => {
@@ -113,7 +97,6 @@ export default class Changes extends View {
     this.input.on("submit", (_e, cx) => this.commit(cx));
     this.input.on("focus", (_e, cx) => { this.typing = true; cx.notify(); });
     this.input.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
-    // `herdr-app check` runs init for real and would leave the timer stranded
     if (checking()) return;
     this.refresh(cx);
     cx.timer.every(500, cx => this.refreshIfDue(cx));
@@ -151,7 +134,6 @@ export default class Changes extends View {
     });
   }
 
-  // One visit to a folder: results from an earlier visit to the same folder are stale too.
   current(context) {
     return this.context === context && key() === context.key;
   }
@@ -166,7 +148,6 @@ export default class Changes extends View {
       this.setLines([]); this.message = ""; this.input.set_value(""); this.error = null; this.note = null; this.closed = false; this.limited = false;
       this.loading = false;
     }
-    // A load left behind in another folder (a slow git, a read that never ends) must not hold this one.
     const context = this.context;
     const now = Date.now();
     if (!cwd) {
@@ -199,7 +180,6 @@ export default class Changes extends View {
         context.lastStatus = started;
         context.pollAt = pollAt;
         context.watchAt = watchAt;
-        // A failed scan still answers the edit that asked for it: retrying at once would spin.
         if (context.dirtyAt <= started) context.dirtyAt = 0;
         if (scan.error) throw scan.error;
         if (status.code !== 0) throw new Error(status.stderr);
@@ -222,20 +202,16 @@ export default class Changes extends View {
         for (const entry of shown) {
           const xy = entry.slice(0, 2), path = entry.slice(3), fresh = xy === "??";
           const conflict = xy.includes("U") || xy === "AA" || xy === "DD";
-          // ? untracked: not in git until staged. Herdr's own panel shows it as A.
           const s = conflict ? "U" : fresh ? "?" : xy.includes("D") ? "D" : xy.includes("A") ? "A" : "M";
           const stat = stats[path] ?? { add: 0, del: 0 };
-          // x is the index, y the work tree. A file can be both partly staged and not.
           const staged = !fresh && !conflict && xy[0] !== " ";
           const unstaged = fresh || conflict || xy[1] !== " ";
-          // In HEAD: discard restores it from there; otherwise discard deletes it.
           const inHead = hasHead && !fresh && xy[0] !== "A";
           files.push({ path, status: s, fresh, conflict, staged, unstaged, inHead, ...stat });
         }
         if (!this.current(context)) return;
         this.root = root; this.on = on; this.hasHead = hasHead; this.files = files; this.limited = entries.length > 1000; this.error = null;
         if (this.open && !files.some((f) => f.path === this.open)) { this.open = null; this.setLines([]); }
-        // The first file's diff shows until you pick another.
         if (!this.open && !this.closed && files.length) this.open = files[0].path;
         if (this.open) {
           try { await this.load(this.open, context); }
@@ -288,12 +264,10 @@ export default class Changes extends View {
     cx.notify();
   }
 
-  // Something `git commit -a` would take: a staged change or a tracked one.
   committable() {
     return this.files.some((f) => f.staged || (f.unstaged && !f.fresh && !f.conflict));
   }
 
-  // One git step on one file: stage, unstage or discard.
   act(file, action, cx) {
     if (!this.root || this.busy || this.loading || this.context?.key !== key()) return;
     const root = this.root, on = this.on, context = this.context, hasHead = this.hasHead, path = file.path;
@@ -330,7 +304,6 @@ export default class Changes extends View {
       .child(label);
   }
 
-  // Shown on hover, like VS Code: discard, then − when something is staged, + when something is not.
   rowActions(f, t) {
     if (this.hovered !== f.path || this.busy) return [];
     const id = (a) => `change-${a}-${f.path}`, buttons = [];
@@ -356,7 +329,6 @@ export default class Changes extends View {
     this.busy = true; this.note = null;
     cx.spawn(async (cx) => {
       try {
-        // -a: what is staged plus every tracked change; untracked files stay out
         const r = await exec("git", ["commit", "-a", "-m", message], { cwd: root, on });
         if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim());
         if (this.current(context)) { this.message = ""; this.input.set_value(""); }
@@ -395,7 +367,6 @@ export default class Changes extends View {
         .child((bare ? div().font_medium() : div().font_semibold()).child("Changes"))
         .child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted).child(`${this.files.length} files`))
         .child(div().flex_1()).child(div().text_size(11).text_color(t.ansi2).child(`+${add}`)).child(div().text_size(11).text_color(t.ansi1).child(`−${del}`)))
-      // overflow_y_scrollbar() wraps the list, so its flex sizing never reached the panel's layout.
       .child(div().flex_1().min_h(44).max_h(this.files.length * 28 + 12).relative().border_b(1).border_color(t.border)
         .child(v_flex().id("changes-list").absolute().inset_0().overflow_y_scroll().p(6).children(this.files.map((f) => {
         if (this.confirm === f.path) return this.confirmRow(f, t);
@@ -418,8 +389,6 @@ export default class Changes extends View {
           .child(div().w_full().min_w(Math.max(300, this.longest * charWidth(size) + this.gutter(size) + 20)).h_full().child(v_virtual_list("changes-diff", this.rows.length, rowHeight(size), (i) => String(i),
             (range) => this.rows.slice(range.start, range.end).map((row) => this.diffRow(row, t, size))).size_full())))
         .child(Scrollbar.vertical("changes-diff").viewport_from_layout().absolute().inset_0())
-        // Top right of the diff, clear of its scrollbar, centred on the first row (the @@ line).
-        // t.hover is see-through: it goes over an opaque t.chrome, or the diff shows through.
         .when(Boolean(editable), (e) => {
           const row = rowHeight(size), h = Math.min(24, row - 4);
           return e.child(div().absolute().top((row - h) / 2).right(16).rounded(6).bg(t.chrome)

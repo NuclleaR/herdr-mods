@@ -4,7 +4,6 @@ import { pinKey, pinsOf, togglePin, splitPinned, filterGroups, groupRecipes } fr
 
 test("groupRecipes: the justfile's order, groups by their first recipe; private ones out", () => {
   const g = (group) => [{ group }];
-  // --dump sorts the names; --summary --unsorted gives the file's order
   const recipes = {
     all: { name: "all", attributes: g("all") }, check: { name: "check", attributes: g("all") },
     default: { name: "default", attributes: [] }, dev: { name: "dev", attributes: g("web") },
@@ -15,7 +14,6 @@ test("groupRecipes: the justfile's order, groups by their first recipe; private 
   assert.deepEqual(groupRecipes(recipes, order).map(([grp, rs]) => [grp, rs.map((r) => r.name)]), [
     ["", ["default"]], ["all", ["all", "lint", "check"]], ["web", ["dev"]], ["docker", ["up"]],
   ]);
-  // A recipe the order misses (a module's) goes last, in --dump's order
   assert.deepEqual(groupRecipes(recipes, ["up"]).map(([grp]) => grp), ["docker", "all", "", "web"]);
 });
 
@@ -23,7 +21,6 @@ test("filterGroups: by the name only, any case; empty groups go", () => {
   const groups = [["", [{ name: "test", doc: "Unit tests" }, { name: "rebuild", doc: "Rebuild (after a change)" }]], ["build", [{ name: "release", doc: "Build for prod" }]]];
   const names = (q) => filterGroups(groups, q).map(([g, rs]) => [g, rs.map((r) => r.name)]);
   assert.equal(filterGroups(groups, "").length, 2);
-  // "te" is in rebuild's doc ("after"): the doc does not count
   assert.deepEqual(names("te"), [["", ["test"]]]);
   assert.deepEqual(names("REL"), [["build", ["release"]]]);
   assert.deepEqual(names("prod"), []);

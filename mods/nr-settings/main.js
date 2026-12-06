@@ -1,9 +1,3 @@
-// Mod settings: one dialog (palette: Mod settings) for the settings of every
-// installed nr- mod. Each mod declares its settings in its mod-info.json; the
-// values live in shared("nr.settings"), only those that differ from the
-// default, and every mod reads them with its own fallback (lib/settings.js).
-// The installed mods and their declarations are read when the dialog opens.
-
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
 import { theme, props, closeOverlay, shared, setShared, appHome, run } from "herdr";
@@ -20,17 +14,16 @@ async function readJson(path) {
   }
 }
 
-// The dialog's spec for a declared setting: choice values, not {value, label}.
 const specOf = (s) => (s.kind === "choice" ? { ...s, choices: s.choices.map((c) => c.value) } : s);
 
 export default class ModSettings extends View {
   init(_props, cx) {
-    this.mods = null; // null = reading
+    this.mods = null;
     this.sel = null;
-    this.inputs = {}; // "<mod>.<key>" -> { state, focused }
-    this.errors = {}; // "<mod>.<key>" -> text
-    this.keys = {}; // keys.json, for the hotkey rows
-    this.capturing = null; // the hotkey row waiting for a key press
+    this.inputs = {};
+    this.errors = {};
+    this.keys = {};
+    this.capturing = null;
     this.handle = cx.focus_handle();
     this.handle.focus();
     cx.spawn(async (cx) => {
@@ -70,7 +63,6 @@ export default class ModSettings extends View {
     setShared(KEY, next);
   }
 
-  // A typed or stepped value: saved when valid, else the reason under the row.
   commit(mod, s, raw, cx) {
     const id = `${mod}.${s.key}`;
     const r = validate(specOf(s), raw);
@@ -107,8 +99,6 @@ export default class ModSettings extends View {
     cx.notify();
   }
 
-  // keys.json as Herdr has it; {} when missing. null when broken: then the
-  // hotkey rows say so and never write over it.
   async readKeys() {
     try {
       const text = await fs.readFile(`${appHome()}/keys.json`, "utf8");
@@ -128,9 +118,6 @@ export default class ModSettings extends View {
     return isChanged(this.store(), mod, specOf(s));
   }
 
-  // Binds the mod's action to `key` (null = no key) in keys.json, which Herdr
-  // reads live, and in nr-mods.json, so hm rm unbinds that key and hm add
-  // keeps it. keys.json is read again first, not to lose an edit made meanwhile.
   setKey(mod, s, key, cx) {
     const id = `${mod}.${s.key}`;
     cx.spawn(async (cx) => {
@@ -209,8 +196,6 @@ export default class ModSettings extends View {
   numberControl(t, m, s) {
     const id = `${m.name}.${s.key}`;
     const input = this.inputs[id];
-    // − and + step from the typed text when it is a valid value, so a typed
-    // number is not lost; else from the stored one.
     const step = (by, cx) => {
       const typed = input ? validate(specOf(s), input.state.value()) : { ok: false };
       const from = typed.ok ? typed.value : readSetting(this.store(), m.name, specOf(s));

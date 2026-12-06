@@ -1,8 +1,3 @@
-// Go to file, like VS Code's Quick Open. Opened as a popup (`mod.open:nr-quick-open`,
-// Alt+F in keys.json). Lists the project's files with `rg --files` on the space's
-// machine, filters them fuzzily as you type and previews the selected one
-// (Markdown rendered, anything else as highlighted source).
-// ↑/↓ pick, Enter opens in the text editor (split below), Ctrl+Enter in VS Code, Esc closes.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Editor, EditorState, TextView } from "gpui-base";
 import { appHome, checking, closeOverlay, focused, notify, panes, props, readTextFile, run, settings, shared, spaces, theme } from "herdr";
@@ -13,14 +8,11 @@ import { execTool } from "./exec-tool.js";
 import { match } from "./fuzzy.js";
 
 const ROW = 30;
-const BODY = 540; // px of list and preview under the search field
-// Rows drawn at most (Mod settings, ROWS); the count line says how many matched
+const BODY = 540;
 const PREVIEW_BYTES = 200000;
-// Shown rendered rather than as source
 const MARKDOWN = new Set(["md", "markdown"]);
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", toml: "yaml", jsonc: "json", svelte: "html", vue: "html" };
 
-// Where the focused pane is, the same way the shipped Files panel works it out.
 function location() {
   const space = spaces().find((s) => s.active), f = focused();
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
@@ -49,8 +41,6 @@ export default class QuickOpen extends View {
       cx.notify();
     });
     this.input.on("submit", (e) => this.open(this.results[this.at]?.path, e.secondary ? "vscode" : "view"));
-    // Enter shows the file in nr-preview's viewer when it is installed; without
-    // it there is no viewer, and Enter opens the text editor as before.
     this.viewer = false;
     if (!checking()) {
       readTextFile(`${appHome()}/mods/nr-preview/mod.json`)
@@ -147,7 +137,6 @@ export default class QuickOpen extends View {
       } catch {
         note = "Cannot preview this file";
       }
-      // A newer selection won meanwhile: its preview is the one to keep.
       if (request !== this.request) { code?.release(); return; }
       this.preview = { path, code, markdown, note };
       cx.notify();
@@ -160,8 +149,6 @@ export default class QuickOpen extends View {
     this.showPreview(cx);
   }
 
-  // The path with the matched characters highlighted, the file name brighter
-  // than its folder.
   label(r, t, on) {
     const base = r.path.lastIndexOf("/") + 1, hits = new Set(r.hits), parts = [];
     let run = "", runHit = false, runBase = false;
@@ -219,7 +206,6 @@ export default class QuickOpen extends View {
         .child(div().flex_none().text_size(13).child("🔍"))
         .child(Input.new(this.input).flex_1().h_full().text_size(12.8).text_color(t.foreground))
         .child(div().flex_none().text_size(11).text_color(this.error ? t.blocked : t.dim).child(status)))
-      // A popup takes the height of its content, so the body needs its own
       .child(h_flex().h(BODY).flex_none().gap(10)
         .child(v_flex().id("quick-open-list").w(400).flex_none().h_full().min_h(0).overflow_hidden()
           .on_size_change((size, cx) => {
@@ -236,7 +222,6 @@ export default class QuickOpen extends View {
               .child(this.label(r, t, on));
           })))
         .child(v_flex().flex_1().h_full().min_w(0).min_h(0).rounded(8).overflow_hidden().border_1().border_color(t.border).bg(t.background)
-          // The one way to the text editor from here: an explicit Edit
           .when(Boolean(this.preview.path), (el) => el.child(h_flex().h(32).flex_none().px(10).gap(8).items_center().border_b(1).border_color(t.border).bg(t.chrome)
             .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(this.preview.path ?? ""))
             .child(h_flex().id("quick-open-edit").h(24).px(8).flex_none().items_center().rounded(6).text_size(12).cursor_pointer()

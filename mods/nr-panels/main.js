@@ -1,8 +1,3 @@
-// Popup with one switch per tab-bar button of the installed nr- mods (Herdr's Files
-// and Changes are left to Herdr). "This space" sets them for the shown space only;
-// "Default" for every space that did not choose otherwise. Opened by the sliders
-// button in the tab bar, or by `mod.open:nr-panels`. Applies at once, persisted.
-// Which switches exist is what nr-tabs was built with: it shares them as "nr.switches".
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { setShared, shared, spaces, theme } from "herdr";
@@ -33,8 +28,6 @@ export default class NrPanels extends View {
       .bg(on ? t.accent : t.border).when(on, (e) => e.justify_end())
       .child(div().size(12).rounded(6).bg(on ? t.accent_foreground : t.background));
 
-    // Rows never shrink: when they don't fit the popup, the list scrolls, so both
-    // scopes keep the same row height and spacing.
     return v_flex().size_full().min_h(0).p(6).gap(2).bg(t.popover).text_color(t.foreground).text_size(13)
       .child(h_flex().flex_none().gap(2).p(2).rounded(6).border_1().border_color(t.border)
         .when(Boolean(space), (e) => e.child(tab("space", "This space")))
@@ -48,12 +41,9 @@ export default class NrPanels extends View {
           .hover((st) => st.bg(t.hover))
           .on_click(() => setShared(KEY, setSwitch(store, scope, s.id, !on)))
           .child(div().flex_1().child(s.label))
-          // A dot: this space chose it, the default does not apply.
           .when(inSpace && overridden(store, scope, s.id), (e) => e.child(div().flex_none().size(6).rounded(3).bg(t.accent)))
           .child(toggle(on));
       })))
-      // Always laid out, so the popup doesn't jump when a space gets its own
-      // choice or the scope changes; shown and clickable only then.
       .child(div().id("reset-space").flex_none().mt(4).px(8).py(4).rounded(6).text_size(12).text_color(t.muted)
         .when(!own, (e) => e.invisible())
         .when(own, (e) => e.cursor_pointer()

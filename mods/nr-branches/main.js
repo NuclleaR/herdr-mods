@@ -1,9 +1,3 @@
-// Switch branch, as a popup (`mod.open:nr-branches`, Alt+S in keys.json, "Switch
-// branch" in the command palette). Lists the local branches and origin's of the
-// focused terminal's repo, those with a worktree first, then the most recent
-// commit first; filters them fuzzily as you type. Enter goes to the branch's
-// space: the one showing its worktree, or a new worktree and space. ↑/↓ pick,
-// Esc closes.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { checking, closeOverlay, focused, notify, panes, props, settings, shared, spaces, theme } from "herdr";
@@ -14,11 +8,9 @@ import { match } from "./fuzzy.js";
 import { openBranch, worktreeBranches } from "./worktree.js";
 
 const ROW = 34;
-const BODY = 480; // px of list under the search field
-// Rows drawn at most (Mod settings, ROWS); the count line says how many matched
-const LIST_TIMEOUT = 15_000; // ms to wait for the branch list
+const BODY = 480;
+const LIST_TIMEOUT = 15_000;
 
-// Where the focused pane is, the same way the shipped Files panel works it out.
 function location() {
   const space = spaces().find((s) => s.active), f = focused();
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
@@ -26,10 +18,8 @@ function location() {
   return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
 }
 
-// Tab-separated, the subject last so a tab in it does no harm.
 const FORMAT = "%(refname)%09%(committerdate:unix)%09%(committerdate:relative)%09%(subject)";
 
-// One entry per branch name: the local branch, else origin's. origin/HEAD is not a branch.
 function parseBranches(stdout, worktrees) {
   const byName = new Map();
   for (const line of stdout.split("\n").filter(Boolean)) {
@@ -74,7 +64,6 @@ export default class SwitchBranch extends View {
       this.loading = false;
       return;
     }
-    // A remote machine that is down (VPN off) leaves exec waiting: give up sooner.
     const timedOut = new Promise((_resolve, reject) => cx.timer.after(LIST_TIMEOUT, () =>
       reject(new Error(`no answer in ${LIST_TIMEOUT / 1000} s${on ? `, is ${on} reachable?` : ""}`))));
     cx.spawn(async (cx) => {
@@ -109,8 +98,6 @@ export default class SwitchBranch extends View {
     closeOverlay(props().overlay);
   }
 
-  // A new worktree takes a moment (a fetch for origin's branches): the popup
-  // stays, with a spinner, and closes once the space is there.
   open(branch, cx) {
     if (!branch || this.busy) return;
     this.busy = branch.name;
@@ -132,7 +119,6 @@ export default class SwitchBranch extends View {
     this.at = (this.at + by + this.results.length) % this.results.length;
   }
 
-  // The name with the matched characters highlighted.
   label(r, t, on) {
     const hits = new Set(r.hits), parts = [];
     let run = "", runHit = false;
@@ -203,7 +189,6 @@ export default class SwitchBranch extends View {
         .child(div().flex_none().text_size(13).child("🔍"))
         .child(Input.new(this.input).flex_1().h_full().text_size(12.8).text_color(t.foreground))
         .child(div().flex_none().text_size(11).text_color(this.error ? t.blocked : t.dim).child(status)))
-      // A popup takes the height of its content, so the body needs its own
       .child(v_flex().id("switch-branch-list").h(BODY).flex_none().min_h(0).overflow_hidden()
         .on_size_change((size, cx) => {
           const h = size.height / settings().zoom;

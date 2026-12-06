@@ -1,6 +1,3 @@
-// Tells once per run if Herdr's own files changed since the clones were built. It
-// compares the files themselves: a build from source can change without a version.
-// `hm rebuild` keeps a copy of each shipped file it built from in shipped/.
 import { appHome, checking, notify, readTextFile } from "herdr";
 
 const BUILT_FROM = [
@@ -12,7 +9,6 @@ const BUILT_FROM = [
 let checked = false;
 
 export function checkClones(cx) {
-  // `herdr-app check` would leave the file reads stranded
   if (checked || checking()) return;
   checked = true;
   cx.spawn(async () => {
@@ -21,7 +17,6 @@ export function checkClones(cx) {
         readTextFile(`${appHome()}/${shipped}`),
         readTextFile(`${appHome()}/${copy}`),
       ]);
-      // Not built from it (no nr-files): nothing to compare
       if (then === null || now === then) continue;
       notify({
         title: "Herdr changed, nr- clones are stale",

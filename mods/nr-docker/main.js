@@ -1,7 +1,3 @@
-// Right-side panel: every docker and podman container on the machine of the focused
-// terminal, grouped by engine and compose project, with logs (in a new tab),
-// restart, stop and remove. Starting is left to the project's own scripts, so a
-// stopped container only offers logs and remove. Both CLIs take the same ps format and commands; a missing one is skipped.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { checking, focused, notify, props, run, shared, spaces, theme } from "herdr";
@@ -9,8 +5,6 @@ import { execTool, toolArgv } from "./exec-tool.js";
 import { KEY, readSetting } from "./settings.js";
 import { MOD, LOG_LINES, ACTION_TIMEOUT } from "./settings-spec.js";
 
-// One JSON object per line. Built field by field rather than `{{json .}}`, which
-// hands the labels over as one comma-joined string.
 const PS_FORMAT = "{" + [
   `"id":{{json .ID}}`,
   `"name":{{json .Names}}`,
@@ -28,22 +22,12 @@ const ACTIONS = {
   remove: (id) => ["rm", "-f", id],
 };
 
-// Mod settings: ACTION_TIMEOUT (stop and restart wait out the container's grace
-// period first) and LOG_LINES (lines of history shown before the log follows).
-
-// Herdr runs a terminal's argv and then an interactive shell in its place, so the
-// tab outlives the log. This wrapper ends the terminal itself once the log ends:
-// `hc kill` leaves it finished, where a signal to the shell gets it recovered (keep).
-// The INT trap lets Ctrl+C stop the log but not the wrapper; exec resets it, so
-// the CLI still dies on Ctrl+C. A stopped container's log ends at once: then the
-// tab waits for Enter so it can be read ($1 = hold).
 const CLOSE = `trap : INT
 mode=$1; shift
 "$@"
 if [ "$mode" = hold ]; then printf '\\n[container stopped · Enter closes]'; read _; fi
 hc kill "$HC_TERMINAL_ID" >/dev/null 2>&1`;
 
-// A new tab with the container's log; Ctrl+C closes it.
 function openLogs(container) {
   const follow = isUp(container);
   const argv = toolArgv(container.engine, ["logs", ...(follow ? ["-f"] : []), "--tail", String(readSetting(shared(KEY), MOD, LOG_LINES)), container.id]);
@@ -54,7 +38,6 @@ function openLogs(container) {
   }).catch((error) => notify({ title: `Could not open the logs of ${container.name}`, body: `${error}`, level: "error" }));
 }
 
-// The same machine the tabs mod's location() picks for the focused terminal.
 function machine() {
   const f = focused(), space = spaces().find((s) => s.active);
   if (f?.pane === null) return f.terminal?.includes("/") ? f.terminal.split("/")[0] : null;
@@ -72,8 +55,6 @@ function stateColor(state, t) {
   return t.dim;
 }
 
-// One engine's containers: compose projects by name, then whatever was started
-// without compose. A group is [engine, project, containers].
 function groupContainers(engine, containers) {
   const groups = new Map();
   for (const container of containers) {
@@ -93,7 +74,6 @@ function parseContainers(engine, stdout) {
     .map((line) => ({ ...JSON.parse(line), engine }));
 }
 
-// { groups } or { error }; { missing: true } when the CLI is not on that machine.
 async function fetchEngine(engine, on) {
   let result;
   try {
@@ -125,28 +105,22 @@ const key = (container) => `${container.engine}-${container.id}`;
 export default class MyDocker extends View {
   init() {
     this.groups = [];
-    // The engines that answered: they name the panel, and group headers name the
-    // engine when both did.
     this.engines = [];
     this.error = null;
     this.actionError = null;
     this.loading = false;
     this.request = 0;
-    // The machine shown; undefined until the first render picks one.
     this.on = undefined;
-    // Engine and container id -> the action running on it.
     this.busy = new Map();
   }
 
   refresh(cx) {
-    // `herdr-app check` would run docker and podman for real and strand the task
     if (checking()) return;
     const on = this.on;
     const request = ++this.request;
     this.loading = true;
     cx.spawn(async (cx) => {
       const { groups, engines, error } = await fetchContainers(on);
-      // Another machine was picked meanwhile: its answer is the one to show.
       if (request !== this.request) return;
       this.groups = groups;
       this.engines = engines ?? [];
@@ -218,7 +192,6 @@ export default class MyDocker extends View {
     const all = this.groups.flatMap(([, , containers]) => containers);
     const running = all.filter((c) => c.state === "running").length;
     const error = this.actionError || this.error;
-    // bare: drawn flat on the sheet, as Herdr's own panels since 0.1.20
     const bare = props()?.bare === true;
     return v_flex().id("nr-docker")
       .size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)

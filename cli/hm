@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# hm: install nr- Herdr mods one by one, by name. See README.md.
-# Mod names may drop the nr- prefix: `hm add quick-open`.
 set -euo pipefail
 
 RELEASES="${HM_RELEASES:-https://github.com/NuclleaR/herdr-mods/releases}"
@@ -10,7 +8,6 @@ KEYS="$HERDR_HOME/keys.json"
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/herdr-mods"
 BIN_DIR="${HM_BIN_DIR:-$HOME/.local/bin}"
 BACKUPS="$HERDR_HOME/backups"
-# What Herdr writes into a mod folder by itself
 GENERATED=(gpui-kit.d.ts herdr.d.ts jsconfig.json)
 
 if [[ -t 1 ]]; then G=$'\e[32m' Y=$'\e[33m' R=$'\e[31m' N=$'\e[0m'; else G='' Y='' R='' N=''; fi
@@ -45,8 +42,6 @@ when the window shows another layout, e.g. after the first add.
 EOF
 }
 
-# --- state: what hm installed, from where, and which keys it bound
-
 state() {
     if [[ -f $STATE ]]; then jq . "$STATE"; else echo '{"source": "release", "installed": [], "keys": {}}'; fi
 }
@@ -59,23 +54,16 @@ state_set() {
 }
 is_dev() { [[ "$(state_q -r .source)" == dev ]]; }
 is_installed() { state_q -e --arg n "$1" '.installed | index($n)' >/dev/null; }
-# A mod that comes with the others (nr-settings): not offered by hm list
 is_auto() { index_q -e --arg n "$1" '.mods[$n].auto == true' >/dev/null; }
-# Any installed mod that is not auto
 others_installed() {
     index_q -e --argjson inst "$(state_q -c .installed)" \
         '. as $i | any($inst[]; . != "nr-settings" and $i.mods[.].auto != true)' >/dev/null
 }
-# nr-settings (auto) comes with every mod: its dialog shows their settings.
-# Also after hm update / hm dev, for installs made before it existed; skipped
-# when the release has none.
 ensure_settings() {
     if others_installed && ! is_installed nr-settings && index_q -e '.mods | has("nr-settings")' >/dev/null; then
         install_mod nr-settings
     fi
 }
-
-# --- the index: every mod's mod-info.json, from the release or the clone
 
 INDEX=''
 load_index() {
@@ -97,7 +85,6 @@ load_index() {
 index_q() { jq "$@" <<< "$INDEX"; }
 info_of() { index_q --arg n "$1" '.mods[$n] + {name: $n}'; }
 
-# Where mods/, lib/ and patches/ are: the clone, or the release unpacked in the cache
 src() { if is_dev; then state_q -r .path; else echo "$CACHE/$(index_q -r .version)"; fi; }
 
 resolve() {
@@ -108,7 +95,6 @@ resolve() {
 
 sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
 
-# A release asset, checked against index.json; prints the temp file it went to
 download() {
     local file="$1" version sum tmp
     version="$(index_q -r .version)"
@@ -129,8 +115,6 @@ unpack() {
     rm -f "$tmp"
 }
 
-# The mod's files ready in src(): downloaded, or in a clone its lib files copied in
-# (Herdr refuses an import from outside a mod's folder, so a symlink would not do)
 ensure_src() {
     local name="$1" dir file
     dir="$(src)/mods/$name"
@@ -153,8 +137,6 @@ backup() {
     warn "Moved the previous $(basename "$1") to $BACKUPS"
 }
 
-# --- installing one mod
-
 check_programs() {
     local name="$1" info="$2" need alt found
     while IFS= read -r need; do
@@ -165,8 +147,6 @@ check_programs() {
     done < <(jq -r '.programs // [] | .[]' <<< "$info")
 }
 
-# A per-machine config file: created once from the example, or from the old
-# my- file, and never overwritten
 setup_config() {
     local name="$1" info="$2" file was example
     file="$(jq -r '.config.file // empty' <<< "$info")"
@@ -182,13 +162,9 @@ setup_config() {
     fi
 }
 
-# A key someone already uses for something else is left alone. The one the old
-# my- mod had (`was`) is taken over.
 bind_keys() {
     local name="$1" info="$2" was section key action current wanted
     was="$(jq -r '.was // empty' <<< "$info")"
-    # A key changed or removed in Mod settings is in the state: keep it, not
-    # the mod's default, when the mod is installed again (hm add, update, dev)
     if state_q -e --arg n "$name" '.keys | has($n)' >/dev/null 2>&1; then
         wanted="$(state_q -c --arg n "$name" '{keys: .keys[$n]}')"
     else
@@ -228,7 +204,6 @@ install_mod() {
     ensure_src "$name"
     dir="$(src)/mods/$name"
 
-    # A patch (nr-files-edit) has no folder of its own: rebuild puts it into a clone
     if [[ -z "$(jq -r '.patch // empty' <<< "$info")" ]]; then
         target="$HERDR_HOME/mods/$name"
         mkdir -p "$HERDR_HOME/mods"
@@ -268,9 +243,6 @@ reinstall_all() {
     done < <(state_q -r '.installed[]')
 }
 
-# --- building nr-tabs, nr-files and nr-layout from what the installed Herdr ships
-
-# Installed mods with their mod-info, in tab-bar order
 installed_infos() {
     index_q --argjson names "$(state_q -c .installed)" \
         '[.mods | to_entries[] | select(.key as $k | $names | index($k)) | .value + {name: .key}] | sort_by(.order // 50)'
@@ -286,9 +258,6 @@ drop_generated() {
     for file in "${GENERATED[@]}"; do rm -f "$1/$file"; done
 }
 
-# The tab-bar code each installed panel and button mod adds. Like Herdr's Files
-# and Changes buttons, the labelled ones drop their label, then go, when the
-# row is narrow (panelLabels, panelIcons)
 gen_buttons() {
     jq -r '
       def cond($w): {repo: "Boolean(repo)", git: "Boolean(git)", just: "Boolean(justfile)"}[$w // ""] // "true";
@@ -308,7 +277,6 @@ gen_buttons() {
         else empty end'
 }
 
-# What the detectors need: repo for MRs and worktrees, git for worktrees, just
 gen_flags() {
     jq -r '
       def when($w): any(.[]; .panel.when? == $w);
@@ -324,7 +292,6 @@ gen_start() {
     [[ $git == true ]] && echo '    const git = gitSpace(cx, repo);'
     jq -r '.[] | select(.panel.when? != null) | .panel
       | "    if (\({repo: "repo", git: "git", just: "justfile"}[.when]) === null && panel && !panel.hidden && body?.active === \(.id | tojson)) run(\"layout.hide\", { id: \"panel\" });"'
-    # Switched off in the Panels popup while open
     echo '    if (panel && !panel.hidden && body?.active && !enabled.includes(body.active)) run("layout.hide", { id: "panel" });'
 }
 
@@ -342,7 +309,6 @@ build_tabs() {
     local anchor='panelButton("changes", "Changes"' panels='shared("workspace.panels") ?? ["files", "changes"]'
     local sync='this.syncPanel(space, panel, body, enabled, cx);'
     local labels='const panelWidths = (' icons='const iconWidths = '
-    # The tab row of Herdr's main layout (sheet-tabs since Herdr 0.1.20)
     from="$HERDR_HOME/mods/sheet-tabs" patches="$(src)/patches/tabs"
 
     cp -R "$from" "$out"
@@ -355,9 +321,6 @@ build_tabs() {
     gen_buttons <<< "$mods" > "$tmp/buttons.txt"
     gen_start "$repo" "$git" "$just" <<< "$mods" > "$tmp/start.txt"
 
-    # Without them in `enabled`, switching spaces would not restore a panel.
-    # `r` must stay its own -e: BSD sed reads the file name up to the newline
-    # The width sums make room for the nr- buttons before the row drops labels
     { echo 'import { myPanels, panelOn, nrWidths } from "./panels.js";'
       echo 'import { checkClones } from "./clone-check.js";'
       [[ $repo == true ]] && echo 'import { repoSpace } from "./repo-space.js";'
@@ -372,7 +335,6 @@ build_tabs() {
     } > "$out/main.js.new"
     mv "$out/main.js.new" "$out/main.js"
 
-    # Its own files only: mods/tabs/ (the window buttons) is still Herdr's
     while IFS= read -r file; do
         sed -e 's|mods/sheet-tabs/|mods/nr-tabs/|g' "$file" > "$file.new"
         mv "$file.new" "$file"
@@ -380,16 +342,12 @@ build_tabs() {
     jq --arg v "$version" '.cloned_from = {name: "sheet-tabs", version: $v}' "$out/mod.json" > "$out/mod.json.new"
     mv "$out/mod.json.new" "$out/mod.json"
 
-    # After the path rewrite: clone-check.js has to keep naming the shipped files
     cp "$patches"/*.js "$(src)/lib/switches.js" "$(src)/lib/exec-tool.js" "$(src)/lib/settings.js" "$out/"
     gen_module <<< "$mods" > "$out/buttons.js"
-    # Herdr does not draw an SVG through a symlinked mod folder, so the icons of
-    # every installed mod are served from this built one
     while IFS=$'\t' read -r name icon; do
         cp "$(src)/mods/$name/$icon" "$out/"
     done < <(jq -r '.[] | .name as $n | (.icons // [])[] | [$n, .] | @tsv' <<< "$mods")
 
-    # What this build came from, for clone-check.js. Not .js: Herdr must not load them
     mkdir -p "$out/shipped"
     cp "$from/main.js" "$out/shipped/sheet-tabs-main.txt"
     cp "$HERDR_HOME/layouts/main.json" "$out/shipped/main-layout.txt"
@@ -405,10 +363,6 @@ build_files() {
     exactly_one "$loc" "$out/main.js" "files mod" || return 1
     grep -F "$header" "$out/main.js" | grep -q ')))$' || { warn "The shipped files mod's preview header no longer ends with )))"; return 1; }
 
-    # The header line ends by closing the path, then the header row: the button
-    # goes into the row, after the path. A click on a file in the tree goes to
-    # nr-preview's tab first; the panel shows the file itself when that declines.
-    # The shipped location() becomes shippedLocation(), kept while a mod tab has focus
     { echo 'import { editButton, openFile, stickyLocation } from "./edit.js";'
       echo 'function location() { return stickyLocation(shippedLocation()); }'
       sed -e "/$header/s|)))\$|)).when(Boolean(this.file), el => el.child(editButton(this.root, this.file, t))))|" \
@@ -431,15 +385,11 @@ build_layout() {
     local out="$1" mods="$2" version="$3" tabs="$4" files="$5" shipped="$HERDR_HOME/layouts/main.json"
 
     local what count
-    # A mod with `replaces` (nr-changes) takes the place of that shipped block.
-    # A read loop, not mapfile: macOS ships bash 3.2
     while IFS= read -r what; do
         count="$(jq --arg k "${what% *}" --arg v "${what#* }" '[.. | objects | select(.[$k]? == $v)] | length' "$shipped")"
         [[ $count == 1 ]] || { warn "The shipped main layout no longer has exactly one $what block"; return 1; }
     done < <(printf '%s\n' 'mod sheet-tabs' 'mod files' 'id panel-body'; jq -r '.[] | .replaces // empty | "mod \(.)"' <<< "$mods")
 
-    # The side panels get the props Herdr gives its Files panel (bare: drawn
-    # flat on the sheet, since Herdr 0.1.20)
     jq --argjson mods "$mods" --argjson tabs "$tabs" --argjson files "$files" --arg v "$version" '
         ($mods | map(select(.link_handler) | .name)) as $links
         | ([.. | objects | select(.mod? == "files") | .props][0] // null) as $props
@@ -470,13 +420,10 @@ drop_mod() {
     ok "$1 removed, no installed mod needs it"
 }
 
-# `herdr-app check` only covers a mod: a layout is judged by the running window,
-# which keeps the last good one and reports why
 verify_window() {
     local report errors
     sleep 2
     report="$(herdr-app status 2>/dev/null)" || { note "Herdr is not running, so the layout was not verified"; return 0; }
-    # Herdr also lists SSH machines it cannot reach: not something the build did
     errors="$(jq -r '.errors[] | select(test(": cannot reach ") | not)' <<< "$report")"
     [[ -z $errors ]] && { ok "Herdr reports no errors"; return 0; }
     warn "Herdr reports errors, it may still show the previous version:"
@@ -484,14 +431,11 @@ verify_window() {
     return 1
 }
 
-# Nothing is replaced unless the whole build passes, so a Herdr update that breaks
-# a patch keeps the previous nr-tabs, nr-files and nr-layout
 rebuild() {
     local mods tabs files links layout="$HERDR_HOME/layouts/nr-layout.json" had_layout=false version build name status=0
     mods="$(installed_infos)"
     tabs="$(jq 'any(.[]; .panel or .button)' <<< "$mods")"
     files="$(jq 'any(.[]; .patch == "files")' <<< "$mods")"
-    # Links and replacing mods (nr-changes) live in the layout only
     links="$(jq 'any(.[]; .link_handler or .replaces)' <<< "$mods")"
     [[ -f $layout ]] && had_layout=true
     if ! $tabs && ! $files && ! $links && ! $had_layout; then
@@ -502,7 +446,6 @@ rebuild() {
     while IFS= read -r name; do ensure_src "$name"; done < <(jq -r '.[].name' <<< "$mods")
     version="$(herdr-app --version)"
     version="${version##* }"
-    # Hidden: Herdr must not load the build while it is half done
     build="$(mktemp -d "$HERDR_HOME/.hm-build.XXXXXX")"
 
     if { ! $tabs || build_tabs "$build/nr-tabs" "$mods" "$version" "$build"; } \
@@ -514,7 +457,6 @@ rebuild() {
         if $tabs; then put_mod "$build/nr-tabs" nr-tabs; else drop_mod nr-tabs; fi
         if $files; then put_mod "$build/nr-files" nr-files; else drop_mod nr-files; fi
         mkdir -p "$HERDR_HOME/layouts"
-        # Compared sorted: Herdr may rewrite the file with its keys in another order
         if $had_layout && diff <(jq -S . "$build/nr-layout.json") <(jq -S . "$layout") >/dev/null; then
             ok "nr-layout up to date"
         else
@@ -529,8 +471,6 @@ rebuild() {
     rm -rf "$build"
     return "$status"
 }
-
-# --- commands
 
 need() {
     local tool
@@ -552,7 +492,6 @@ cmd_add() {
     load_index refresh
     local names=() name
     if [[ $1 == all ]]; then
-        # A read loop, not mapfile: macOS ships bash 3.2
         while IFS= read -r name; do names+=("$name"); done < <(index_q -r '.mods | keys[]')
     else
         for name in "$@"; do
@@ -560,7 +499,6 @@ cmd_add() {
             names+=("$name")
         done
     fi
-    # One release for all: a newer one first brings the installed mods to it
     if ! is_dev && [[ "$(state_q -r '.tag // empty')" != "$(index_q -r .version)" ]]; then
         reinstall_all
     fi
@@ -584,7 +522,6 @@ cmd_rm() {
             remove_mod "$name"
         fi
     done
-    # The last mod gone: nr-settings (auto) goes with it
     if ! others_installed && is_installed nr-settings; then remove_mod nr-settings; fi
     rebuild
 }
@@ -598,7 +535,6 @@ cmd_update() {
     reinstall_all
     ensure_settings
     rebuild
-    # The CLI itself, when the bootstrap put it there (a clone's is a symlink)
     if ! is_dev && [[ -f $BIN_DIR/hm && ! -L $BIN_DIR/hm ]]; then
         local tmp
         tmp="$(download hm)"
@@ -608,9 +544,6 @@ cmd_update() {
     fi
 }
 
-# hm itself only, never the mods. A symlink (hm dev) points into a clone: git pull
-# there. Otherwise the release's hm, checked against index.json, moved over this
-# file in one rename (bash keeps reading the old one while it runs).
 cmd_upgrade() {
     local self="${BASH_SOURCE[0]}" target clone before after tmp
     if [[ -L $self ]]; then
@@ -634,7 +567,6 @@ cmd_upgrade() {
     fi
     tmp="$(download hm)"
     chmod 755 "$tmp"
-    # Same folder, so the mv is a rename, not a copy
     mv "$tmp" "$self.new" && mv "$self.new" "$self" || { rm -f "$tmp" "$self.new"; die "Could not replace $self"; }
     ok "hm updated to $(index_q -r .version)"
 }
@@ -648,8 +580,6 @@ cmd_links() {
 cmd_apply() {
     [[ -f "$HERDR_HOME/layouts/nr-layout.json" ]] || die "No nr-layout yet, install a mod first: hm add <mod>"
     local out
-    # Already shown: switching to it again loads nothing, so go to main and back,
-    # which loads the mods again (a changed mod in `hm dev` shows at once).
     if herdr-app status 2>/dev/null | jq -e '.layout == "nr-layout"' >/dev/null 2>&1; then
         out="$(herdr-app do layout.switch --name main 2>&1)" || { printf '%s\n' "$out" >&2; die "Could not reload nr-layout"; }
     fi

@@ -1,4 +1,3 @@
-// node --test mods/nr-tasks/tasks.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseTasks, inlineParts, taskId, taskFolder, isTaskPath, isPlanPath, taskFiles, stillKnown } from "./tasks.js";

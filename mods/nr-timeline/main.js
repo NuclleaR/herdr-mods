@@ -1,9 +1,3 @@
-// Side panel: the prompts of the Claude Code session in the focused terminal,
-// newest first. A click opens the prompt's card: the whole prompt and the agent's
-// reply as Markdown, selectable, so an old answer is read here instead of turning
-// the mouse wheel through the chat. The transcript is found from the terminal's
-// foreground process (FIND, no hook) and read on the agent's machine, only the
-// bytes added since the last read (reader.js).
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex, TextView } from "gpui-base";
 import { props, theme, focused, terminals, exec, checking, layout, window, shared } from "herdr";
@@ -15,7 +9,6 @@ import { MOD, REFRESH_OPEN, REFRESH_HIDDEN } from "./settings-spec.js";
 
 const machineOf = (address) => (address.includes("/") ? address.slice(0, address.lastIndexOf("/")) : null);
 
-// At most 2 lines and 140 characters of a prompt.
 function short(text) {
   const lines = text.split("\n").filter((l) => l.trim());
   const two = lines.slice(0, 2).join("\n");
@@ -23,8 +16,6 @@ function short(text) {
   return more ? `${two.slice(0, 140).trimEnd()}…` : two;
 }
 
-// `known`: the last answer for this terminal. The same transcript is read on from
-// where the last read stopped; another one, or a shorter file, from the start.
 async function load(address, known) {
   const t = terminals().find((x) => x.address === address);
   if (!t) return { address, gone: true, prompts: [] };
@@ -53,10 +44,8 @@ export default class Timeline extends View {
     this.data = null;
     this.request = 0;
     this.loading = null;
-    this.open = null; // the prompt whose card is open (0 = oldest)
+    this.open = null;
     this.handle = cx.focus_handle();
-    // One refresh interval while the panel is shown, another while hidden
-    // (0 = none); opening it refreshes at once, over the prompts it already has.
     this.last = 0;
     this.wasShown = false;
     if (!checking()) cx.timer.every(TICK, (cx) => this.tick(cx));
@@ -84,7 +73,6 @@ export default class Timeline extends View {
       try {
         const data = await load(address, known);
         if (request !== this.request) return;
-        // A new transcript (/clear, another session) has other prompts.
         if (data.path !== known?.path) this.open = null;
         this.data = data;
         cx.notify();
@@ -111,7 +99,6 @@ export default class Timeline extends View {
     const open = this.open === i;
     return v_flex().flex_none().mx(6).px(8).py(6).rounded(7)
       .when(working || open, (e) => e.bg(t.raised))
-      // Only the head opens and closes the card: a click in the card selects text.
       .child(h_flex().id(`timeline-${i}`).gap(8).items_start().min_w(0).cursor_pointer()
         .on_click((_e, cx) => { this.open = open ? null : i; this.handle.focus(); cx.notify(); })
         .child(div().flex_none().w(12).text_size(11).text_color(working ? t.working : t.dim).child(working ? "●" : "○"))
