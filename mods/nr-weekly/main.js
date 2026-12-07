@@ -16,6 +16,7 @@ const MONO = "monospace";
 const PALETTE = (t) => [t.ansi4, t.ansi5, t.ansi6, t.ansi2, t.ansi3, t.ansi1, t.blocked];
 const STATUS = { merged: ["merged", (t) => t.ansi2], mr_open: ["MR open", (t) => t.ansi3], no_mr: ["no MR", (t) => t.dim] };
 const SCRIPT = "~/.local/bin/herdr-weekly";
+const DOCS = "https://github.com/NuclleaR/herdr-mods/blob/main/docs/weekly-data.md";
 const message = (error) => error?.message ?? `${error}`;
 const quote = (s) => `'${String(s).replaceAll("'", `'\\''`)}'`;
 const machineNow = () => spaces().find((s) => s.active)?.machine ?? null;
@@ -310,7 +311,15 @@ export default class Weekly extends View {
       .child(h_flex().gap(28).items_start()
         .child(half(t.ansi4, h.main, h.sub))
         .child(half(t.ansi2, h.side, null)))
-      .when(warn.length > 0, (e) => e.child(div().truncate().font_family(MONO).text_size(11.5).text_color(t.blocked).child(warn.join(" · "))));
+      .when(warn.length > 0, (e) => e.child(div().truncate().font_family(MONO).text_size(11.5).text_color(t.blocked).child(warn.join(" · "))))
+      .when(d.stub, (e) => e.child(this.docsLink(t)));
+  }
+
+  docsLink(t) {
+    return h_flex().id("weekly-docs").gap(6).items_center().min_w(0).cursor_pointer()
+      .on_click(() => openUrl(DOCS).catch(() => {}))
+      .child(div().flex_none().font_family(MONO).text_size(11.5).text_color(t.dim).child("Data format for the script:"))
+      .child(div().min_w(0).truncate().font_family(MONO).text_size(11.5).text_color(t.accent).child(DOCS));
   }
 
   strip(t, rows) {
@@ -464,6 +473,7 @@ export default class Weekly extends View {
       return v_flex().p(16).gap(10).items_start()
         .child(div().text_color(t.dim).child(`No ${SCRIPT} on ${this.machine ?? "this machine"}.`))
         .child(div().text_size(12).text_color(t.dim).child("Install puts a stub there that shows sample data. A real collector needs python3, the Claude Code transcripts in ~/.claude/projects/ and a signed-in glab (without it the MR numbers show n/a)."))
+        .child(this.docsLink(t))
         .child(this.button(t, "weekly-install", "Install", (cx) => this.install(false, cx), { fill: t.accent, busy: this.installing }));
     }
     const d = this.data;

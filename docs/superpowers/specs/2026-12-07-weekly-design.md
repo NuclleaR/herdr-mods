@@ -110,6 +110,8 @@ script's output or in the cache, never break it. The example lists the fields it
   Code transcripts in `~/.claude/projects/`, and a signed-in `glab` (without it the MR tiles
   say n/a).
 - Install never overwrites a script.
+- The empty state and the sample-data warning show the link to `docs/weekly-data.md`
+  ("Data format for the script:"), so an agent looking at the tab finds the format.
 
 ## The view
 
