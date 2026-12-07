@@ -2,8 +2,8 @@
 """Stub collector for the nr-weekly Herdr mod: prints sample data.
 
 Replace it with a real collector that keeps the contract:
-  herdr-weekly [--from YYYY-MM-DD --to YYYY-MM-DD]   (inclusive, local time;
-                                                      default: last Monday-Sunday)
+  herdr-weekly [--from YYYY-MM-DD --to YYYY-MM-DD] [--refresh]
+    (inclusive, local time; default: last Monday-Sunday; --refresh only from the mod's ↻)
   exit 0 and the week's JSON on stdout, shaped like sample() below; drop "stub".
 The mod ignores fields it does not draw; the analysis fields (summary, report, plan,
 what_was_done, where_stopped, next_step) and per_day are optional. The full format:
@@ -74,6 +74,7 @@ def main():
     parser = argparse.ArgumentParser(description="Weekly data for the nr-weekly Herdr mod")
     parser.add_argument("--from", dest="start", type=date.fromisoformat)
     parser.add_argument("--to", dest="end", type=date.fromisoformat)
+    parser.add_argument("--refresh", action="store_true", help="also (re)make the analysis; the stub has none")
     args = parser.parse_args()
     start, end = previous_week()
     print(json.dumps(sample(args.start or start, args.end or end), ensure_ascii=False))

@@ -119,14 +119,18 @@ A simple infographic that fits the window: no vertical scroll, it follows the wi
 The model's analysis sits under and beside it. Each task keeps one colour everywhere; `other`
 is grey and last. The data format is the contract above, unchanged.
 
-1. Header: ‹ week range ›, state ("updating…" while running or `pending`, the error in one
-   line, `analysis_error` when set), ↻, Reinstall.
+1. Header: ‹ week range ›, state (a spinner and "updating" while running or `pending`,
+   the same spinner on ↻ and Install while they run; the error in one
+   line, `analysis_error` when set; else "analysis from <day HH:MM>" from
+   `analysis_generated_at`, "· data changed — ↻ to update" when `analysis_stale`, "no
+   analysis — ↻" without one), Report, ↻, Reinstall. Only ↻ and `r` call the script with
+   `--refresh`; opening, week switch, polling and auto-refresh call it without.
 2. Two headline sentences side by side: "6:00 of agent time, 6 MRs merged." / "Busiest Thu,
    2:30. 13 sessions." and "8 tasks, 4 still open.". A warning line for sample data or
    `gitlab_error`.
 3. Week by task: one bar split into the tasks' shares, labelled where wide enough.
 4. Bottom row:
-   - left half: `summary`, and under it "План на понеділок" from `plan[]` (numbered: the
+   - left half: `summary` in the top 2/3, and in the bottom 1/3 (each scrolls on its own) "План на понеділок" from `plan[]` (numbered: the
      action, the task key that selects the task, Resume ▶ when `session_id` is set);
    - right half: every task (dot, key, title, time, share, mini bar, MR state, `next_step`
      as one line), scrolling when they do not fit; never hidden behind "+N more". Under it

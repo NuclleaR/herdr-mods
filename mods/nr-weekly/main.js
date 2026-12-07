@@ -1,4 +1,4 @@
-import { View, div } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, TextView } from "gpui-base";
 import { appHome, checking, closeOverlay, exec, notify, panes, props, readTextFile, run, setShared, shared, spaces, theme } from "herdr";
 import { loginArgv } from "./exec-tool.js";
@@ -8,7 +8,7 @@ import { TICK } from "./poll.js";
 import { MOD, REFRESH } from "./settings-spec.js";
 import { INSTALL, RUN } from "./install.js";
 import {
-  WEEKLY, cacheGet, cachePut, hasPerDay, headline, hm, isCurrent, needsFetch, normalize, plainInline, pollPending, ranked, resumeIdOf,
+  WEEKLY, analysisNote, cacheGet, cachePut, hasPerDay, headline, hm, isCurrent, needsFetch, normalize, plainInline, pollPending, ranked, resumeIdOf,
   resumeSession, shiftWeek, stamp, weekKey, weekOf, withResumeLinks,
 } from "./week.js";
 
@@ -16,7 +16,8 @@ const MONO = "monospace";
 const PALETTE = (t) => [t.ansi4, t.ansi5, t.ansi6, t.ansi2, t.ansi3, t.ansi1, t.blocked];
 const STATUS = { merged: ["merged", (t) => t.ansi2], mr_open: ["MR open", (t) => t.ansi3], no_mr: ["no MR", (t) => t.dim] };
 const SCRIPT = "~/.local/bin/herdr-weekly";
-const DOCS = "https://github.com/NuclleaR/herdr-mods/blob/main/docs/weekly-data.md";
+const spinner = (t) => svg("mods/workspace-chrome/spinner.svg").size(14).text_color(t.accent).spin(900);
+const DOCS ="https://github.com/NuclleaR/herdr-mods/blob/main/docs/weekly-data.md";
 const message = (error) => error?.message ?? `${error}`;
 const quote = (s) => `'${String(s).replaceAll("'", `'\\''`)}'`;
 const machineNow = () => spaces().find((s) => s.active)?.machine ?? null;
@@ -136,7 +137,7 @@ export default class Weekly extends View {
     cx.notify();
   }
 
-  fetch(cx) {
+  fetch(cx, refresh = false) {
     const request = ++this.request;
     const week = this.week, machine = this.machine, on = machine ?? undefined;
     this.running = weekKey(week);
@@ -145,7 +146,7 @@ export default class Weekly extends View {
     cx.spawn(async (cx) => {
       let error = null, raw = null, installed = true;
       try {
-        const argv = loginArgv("herdr-weekly", RUN, ["--from", week.from, "--to", week.to]);
+        const argv = loginArgv("herdr-weekly", RUN, ["--from", week.from, "--to", week.to, ...(refresh ? ["--refresh"] : [])]);
         const r = await exec(argv[0], argv.slice(1), { on });
         if (r.code === 3) installed = false;
         else if (r.code !== 0) error = (r.stderr.trim() || r.stdout.trim() || `herdr-weekly exited with ${r.code}`).split("\n").pop();
@@ -244,7 +245,7 @@ export default class Weekly extends View {
     const k = e.key, task = this.task();
     if (k === "left") this.go(-1, cx);
     else if (k === "right") this.go(1, cx);
-    else if (k === "r") this.fetch(cx);
+    else if (k === "r") this.fetch(cx, true);
     else if (k === "enter" && task) this.resume(task);
     else if (k === "o" && task?.mr_refs.length) this.openMr(task.mr_refs[0]);
     else if (k === "escape" && task) this.selected = null;
@@ -258,26 +259,31 @@ export default class Weekly extends View {
       .when(Boolean(fill), (e) => e.bg(fill).text_color(t.background).font_medium())
       .when(!fill, (e) => e.bg(t.selected).text_color(t.foreground).hover((s) => s.bg(t.hover)))
       .on_click((_e, cx) => { if (!busy) onClick(cx); cx.notify(); })
-      .child(busy ? "…" : label);
+      .child(busy ? spinner(t) : label);
   }
 
   header(t) {
-    const state = this.updating() ? "updating…" : this.error ?? (this.at ? `updated ${clock(new Date(this.at).toISOString())}` : "");
-    const analysis = !this.updating() && !this.error ? this.data?.analysis_error : null;
+    const state = this.updating() ? "updating" :this.error ?? (this.at ? `updated ${clock(new Date(this.at).toISOString())}` : "");
+    const settled = !this.updating() && !this.error && this.data;
+    const analysis = settled ? this.data.analysis_error : null;
+    const note = settled && !analysis ? analysisNote(this.data, clock) : null;
     return h_flex().h(44).flex_none().px(16).gap(10).items_center()
       .child(div().font_semibold().child("Weekly"))
       .child(this.button(t, "week-prev", "‹", (cx) => this.go(-1, cx)))
       .child(div().font_family(MONO).text_size(12).child(dateRange(this.week)))
       .child(this.button(t, "week-next", "›", (cx) => this.go(1, cx)))
+      .when(this.updating(), (e) => e.child(spinner(t)))
       .child(div().min_w(0).truncate().font_family(MONO).text_size(11.5).text_color(this.error && !this.running ? t.ansi1 : t.dim).child(state))
       .when(Boolean(analysis), (e) => e.child(div().min_w(0).truncate().font_family(MONO).text_size(11.5).text_color(t.blocked).child(`analysis: ${analysis}`)))
+      .when(Boolean(note), (e) => e.child(div().min_w(0).truncate().font_family(MONO).text_size(11.5)
+        .text_color(this.data.analysis_stale || !this.data.analysis_generated_at ? t.blocked : t.dim).child(note)))
       .child(div().flex_1())
       .child(div().min_w(0).truncate().font_family(MONO).text_size(11).text_color(t.dim).child("← → week · Enter resume · o MR · r refresh"))
       .when(Boolean(this.data?.report), (e) => e.child(this.button(t, "weekly-report", "Report", () => { this.reportOn = !this.reportOn; },
         { fill: this.reportOn ? t.accent : null })))
       .when(this.installed === true, (e) => e.child(this.button(t, "weekly-reinstall", this.reinstallArmed ? "Confirm reinstall" : "Reinstall",
         (cx) => this.install(true, cx), { fill: this.reinstallArmed ? t.ansi1 : null, busy: this.installing })))
-      .child(this.button(t, "weekly-refresh", this.running ? "…" : "↻", (cx) => this.fetch(cx), { busy: Boolean(this.running) }));
+      .child(this.button(t, "weekly-refresh", "↻", (cx) => this.fetch(cx, true), { busy: Boolean(this.running) }));
   }
 
   select(key, cx) {
@@ -368,14 +374,15 @@ export default class Weekly extends View {
 
   summaryPane(t, d) {
     return v_flex().flex_1().min_w(0).h_full().min_h(0).gap(16)
-      .child(v_flex().flex_none().gap(8)
+      .child(v_flex().flex_1().flex_grow(2).min_h(0).gap(8)
         .child(this.section(t, "Summary"))
-        .child(d.summary
-          ? div().text_size(15).line_height("24px").text_color(t.foreground).child(this.md("week-summary", d.summary))
-          : div().text_color(t.dim).child(this.updating() ? "The analysis is on its way…" : "No analysis for this week.")))
+        .child(v_flex().id("week-summary-scroll").flex_1().min_h(0).overflow_y_scrollbar().pr(12)
+          .child(d.summary
+            ? div().text_size(15).line_height("24px").text_color(t.foreground).child(this.md("week-summary", d.summary))
+            : div().text_color(t.dim).child(this.updating() ? "The analysis is on its way." : "No analysis for this week."))))
       .when(d.plan.length > 0, (e) => e.child(v_flex().flex_1().min_h(0).gap(8)
         .child(this.section(t, "План на понеділок", `${d.plan.length}`))
-        .child(v_flex().id("week-plan").flex_1().min_h(0).overflow_y_scrollbar().gap(6)
+        .child(v_flex().id("week-plan").flex_1().min_h(0).overflow_y_scrollbar().gap(6).pr(12)
           .children(d.plan.map((p, i) => this.planRow(t, p, i))))));
   }
 
@@ -477,7 +484,11 @@ export default class Weekly extends View {
         .child(this.button(t, "weekly-install", "Install", (cx) => this.install(false, cx), { fill: t.accent, busy: this.installing }));
     }
     const d = this.data;
-    if (!d) return div().p(16).text_color(t.dim).child(this.running ? "Running herdr-weekly…" : "No data for this week");
+    if (!d) {
+      return h_flex().p(16).gap(8).items_center().text_color(t.dim)
+        .when(Boolean(this.running), (e) => e.child(spinner(t)))
+        .child(this.running ? "Running herdr-weekly" : "No data for this week");
+    }
     const rows = ranked(d);
     const picked = rows.find((r) => r.task.key === this.selected);
     const page = v_flex().flex_1().min_h(0).overflow_hidden().px(20).pt(6).pb(16).gap(20)

@@ -51,6 +51,8 @@ export function normalize(raw) {
     stub: raw.stub === true,
     pending: raw.pending === true,
     analysis_error: str(raw.analysis_error),
+    analysis_generated_at: str(raw.analysis_generated_at),
+    analysis_stale: raw.analysis_stale === true,
     summary: str(raw.summary),
     totals: {
       sessions: num(totals.sessions), agent_ms: num(totals.agent_ms),
@@ -105,6 +107,12 @@ export function taskDays(task, sessions, days) {
     for (const { date, agent_ms } of s.per_day ?? []) if (at.has(date)) out[at.get(date)] += agent_ms;
   }
   return out;
+}
+
+export function analysisNote(data, clock) {
+  if (!data.analysis_generated_at) return "no analysis — ↻";
+  const from = `analysis from ${clock(data.analysis_generated_at)}`;
+  return data.analysis_stale ? `${from} · data changed — ↻ to update` : from;
 }
 
 export const hasPerDay = (data) => [...data.sessions.values()].some((s) => s.per_day);

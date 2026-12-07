@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  WEEKLY, weekOf, shiftWeek, weekKey, isCurrent, normalize, taskStats, resumeSession, taskDays, ranked, headline, hasPerDay, plainInline, withResumeLinks, resumeIdOf,
+  WEEKLY, weekOf, shiftWeek, weekKey, isCurrent, normalize, taskStats, resumeSession, taskDays, ranked, headline, hasPerDay, plainInline, withResumeLinks, resumeIdOf, analysisNote,
   hm, cacheGet, cachePut, needsFetch, stamp, pollPending,
 } from "./week.js";
 
@@ -111,6 +111,16 @@ test("normalize: the report, the plan, where_stopped and per_day", () => {
   const bare = normalize({});
   assert.equal(bare.report, null);
   assert.deepEqual(bare.plan, []);
+});
+
+test("analysisNote: when the analysis was made, stale, or missing", () => {
+  const d = normalize({ ...sample(), analysis_generated_at: "2026-12-07T14:05:00+02:00", analysis_stale: true });
+  assert.equal(d.analysis_generated_at, "2026-12-07T14:05:00+02:00");
+  assert.equal(d.analysis_stale, true);
+  const clock = () => "Mon 14:05";
+  assert.equal(analysisNote(d, clock), "analysis from Mon 14:05 · data changed — ↻ to update");
+  assert.equal(analysisNote(normalize({ ...sample(), analysis_generated_at: "2026-12-07T14:05:00+02:00" }), clock), "analysis from Mon 14:05");
+  assert.equal(analysisNote(normalize(sample()), clock), "no analysis — ↻");
 });
 
 test("taskDays: per_day of the task's sessions; none without per_day, never split evenly", () => {

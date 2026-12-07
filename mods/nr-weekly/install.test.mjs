@@ -80,6 +80,11 @@ test("RUN puts the folder of a mise-only glab on the script's PATH", () => {
   assert.ok(r.stdout.trim().split(":").includes(tools), r.stdout);
 });
 
+test("the stub takes --refresh", () => {
+  const out = execFileSync("python3", [new URL("./herdr-weekly.py", import.meta.url).pathname, "--from", "2026-11-30", "--to", "2026-12-06", "--refresh"], { encoding: "utf8" });
+  assert.equal(JSON.parse(out).window.from, "2026-11-30");
+});
+
 test("the stub defaults to the previous week", () => {
   const out = execFileSync("python3", [new URL("./herdr-weekly.py", import.meta.url).pathname], { encoding: "utf8" });
   const raw = JSON.parse(out);

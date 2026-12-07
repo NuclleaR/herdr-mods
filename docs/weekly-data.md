@@ -6,8 +6,12 @@ draws; your script collects, analyses and prints one JSON document.
 ## The command
 
 - Path: `~/.local/bin/herdr-weekly` on the machine of the shown space (local or remote over SSH).
-- Call: `herdr-weekly --from YYYY-MM-DD --to YYYY-MM-DD` — inclusive, local time, Monday to
-  Sunday. Without arguments, use the previous Monday–Sunday.
+- Call: `herdr-weekly --from YYYY-MM-DD --to YYYY-MM-DD [--refresh]` — inclusive, local
+  time, Monday to Sunday. Without dates, use the previous Monday–Sunday.
+- `--refresh` comes only from the mod's ↻ (and the `r` key): make the analysis again.
+  Every other call goes without it: opening the tab, ‹ › week switch, the `pending` polling
+  and the "Refresh every" auto-refresh. The script may still start an analysis on its own;
+  any call may then answer `pending: true`. Accept `--refresh` even if you ignore it.
 - Exit 0 and the JSON on stdout. Any other exit is an error: the mod shows the last line of
   stderr. Print nothing else on stdout.
 - The mod runs it through the login shell with `~/.local/bin`, mise shims, `~/.cargo/bin`,
@@ -29,6 +33,8 @@ is treated as missing; `tasks`, `sessions`, `mrs`, `days` that are not lists are
   "stub": false,
   "pending": false,
   "analysis_error": null,
+  "analysis_generated_at": "2026-12-07T14:05:00+02:00",
+  "analysis_stale": false,
   "window": { "from": "2026-11-30", "to": "2026-12-06" },
   "summary": "2–4 sentences about the week. Inline `code` and **bold** allowed.",
   "report": "## Підсумок\n- …\n## По задачах\n### PV-1001 …",
@@ -102,8 +108,12 @@ is treated as missing; `tasks`, `sessions`, `mrs`, `days` that are not lists are
 
 - `pending: true`: the numbers are final, the analysis is being made. Return at once with
   the previous analysis if you have one. The mod calls again every 15 s for up to 10 min and
-  shows "updating…".
+  shows a spinner with "updating".
 - `analysis_error`: the analysis failed; the header shows it in one line. Exit stays 0.
+- `analysis_generated_at` (ISO time or null): when the analysis was made. The header shows
+  "analysis from <day HH:MM>", or "no analysis — ↻" when it is null.
+- `analysis_stale` (bool): the data changed after the analysis; the header adds
+  "data changed — ↻ to update".
 - `stub: true` marks sample data; a real collector leaves it out.
 
 ## Check your output
