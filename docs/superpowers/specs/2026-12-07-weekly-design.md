@@ -124,7 +124,11 @@ is grey and last. The data format is the contract above, unchanged.
    line, `analysis_error` when set; else "analysis from <day HH:MM>" from
    `analysis_generated_at`, "· data changed — ↻ to update" when `analysis_stale`, "no
    analysis — ↻" without one), Report, ↻, Reinstall. Only ↻ and `r` call the script with
-   `--refresh`; opening, week switch, polling and auto-refresh call it without.
+   `--refresh`; opening, week switch, polling and auto-refresh call it without. Every call
+   passes `--tz <zone>`, the IANA zone of Herdr's own machine (`$TZ`, else where
+   `/etc/localtime` links to; Herdr's QuickJS has no `Intl`), and the week range is computed
+   in that zone, so a remote script in another zone reads the same week. No zone found: the
+   error line says so and the script is not run.
 2. Two headline sentences side by side: "6:00 of agent time, 6 MRs merged." / "Busiest Thu,
    2:30. 13 sessions." and "8 tasks, 4 still open.". A warning line for sample data or
    `gitlab_error`.
@@ -163,7 +167,7 @@ marks). All of `report`, `plan`, `where_stopped` and `per_day` are optional.
 ## Cache
 
 `shared("nr.weekly")`, per machine and week: the JSON and when it came. The current week is
-fetched again when its data is older than the Mod settings value "Refresh every" (hours,
+fetched again when its data is older than the Mod settings value "Refresh this week every" (current week only; numbers, not the analysis; hours,
 default 3, 0 = only ↻); past weeks only on ↻.
 
 ## Builder's calls

@@ -22,6 +22,6 @@
   ],
   "order": 12,
   "settings": [
-    { "key": "refresh_hours", "label": "Refresh every (0 = only ↻)", "description": "How old the current week's data may get before the view runs herdr-weekly again. Past weeks run it only on ↻.", "kind": "number", "unit": "h", "default": 3, "min": 0, "max": 168 }
+    { "key": "refresh_hours", "label": "Refresh this week every (0 = only ↻)", "description": "Only for the current week: how old its numbers may get before the view runs herdr-weekly again. It does not redo the analysis. Past weeks run it only on ↻.", "kind": "number", "unit": "h", "default": 3, "min": 0, "max": 168 }
   ]
 }

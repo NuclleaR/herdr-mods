@@ -6,9 +6,9 @@ import { openUrl } from "./open-link.js";
 import { KEY, readSetting } from "./settings.js";
 import { TICK } from "./poll.js";
 import { MOD, REFRESH } from "./settings-spec.js";
-import { INSTALL, RUN } from "./install.js";
+import { INSTALL, RUN, ZONE } from "./install.js";
 import {
-  WEEKLY, analysisNote, cacheGet, cachePut, hasPerDay, headline, hm, isCurrent, needsFetch, normalize, plainInline, pollPending, ranked, resumeIdOf,
+  WEEKLY, analysisNote, cacheGet, scriptArgs, cachePut, hasPerDay, headline, hm, isCurrent, needsFetch, normalize, plainInline, pollPending, ranked, resumeIdOf,
   resumeSession, shiftWeek, stamp, weekKey, weekOf, withResumeLinks,
 } from "./week.js";
 
@@ -146,7 +146,9 @@ export default class Weekly extends View {
     cx.spawn(async (cx) => {
       let error = null, raw = null, installed = true;
       try {
-        const argv = loginArgv("herdr-weekly", RUN, ["--from", week.from, "--to", week.to, ...(refresh ? ["--refresh"] : [])]);
+        if (!this.zone) this.zone = (await exec("sh", ["-c", ZONE])).stdout.trim() || null;
+        if (!this.zone) throw new Error("could not read Herdr's time zone ($TZ or /etc/localtime)");
+        const argv = loginArgv("herdr-weekly", RUN, scriptArgs(week, this.zone, refresh));
         const r = await exec(argv[0], argv.slice(1), { on });
         if (r.code === 3) installed = false;
         else if (r.code !== 0) error = (r.stderr.trim() || r.stdout.trim() || `herdr-weekly exited with ${r.code}`).split("\n").pop();

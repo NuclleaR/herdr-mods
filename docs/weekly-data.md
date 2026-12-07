@@ -6,11 +6,15 @@ draws; your script collects, analyses and prints one JSON document.
 ## The command
 
 - Path: `~/.local/bin/herdr-weekly` on the machine of the shown space (local or remote over SSH).
-- Call: `herdr-weekly --from YYYY-MM-DD --to YYYY-MM-DD [--refresh]` — inclusive, local
-  time, Monday to Sunday. Without dates, use the previous Monday–Sunday.
+- Call: `herdr-weekly --from YYYY-MM-DD --to YYYY-MM-DD --tz <zone> [--refresh]` —
+  inclusive, Monday to Sunday. Without dates, use the previous Monday–Sunday.
+- `--tz` is the IANA zone of the machine Herdr runs on (e.g. `Europe/Warsaw`); the script
+  may run on a remote machine in another zone. Read the dates, days and times in that zone.
+  The mod computes the week it asks for in the same zone. An unknown zone: exit 2 with
+  "unknown time zone" on stderr; the mod shows it like any error.
 - `--refresh` comes only from the mod's ↻ (and the `r` key): make the analysis again.
   Every other call goes without it: opening the tab, ‹ › week switch, the `pending` polling
-  and the "Refresh every" auto-refresh. The script may still start an analysis on its own;
+  and the "Refresh this week every" auto-refresh (current week only). The script may still start an analysis on its own;
   any call may then answer `pending: true`. Accept `--refresh` even if you ignore it.
 - Exit 0 and the JSON on stdout. Any other exit is an error: the mod shows the last line of
   stderr. Print nothing else on stdout.
@@ -119,7 +123,7 @@ is treated as missing; `tasks`, `sessions`, `mrs`, `days` that are not lists are
 ## Check your output
 
 ```sh
-herdr-weekly --from 2026-11-30 --to 2026-12-06 | jq '{stub, pending, analysis_error,
+herdr-weekly --from 2026-11-30 --to 2026-12-06 --tz Europe/Warsaw | jq '{stub, pending, analysis_error,
   tasks: [.tasks[] | {key, status, session_ids}], plan: (.plan | length)}'
 ```
 

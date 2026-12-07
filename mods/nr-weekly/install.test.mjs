@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CHECK, INSTALL, RUN } from "./install.js";
+import { CHECK, INSTALL, RUN, ZONE } from "./install.js";
 import { normalize } from "./week.js";
 
 const stub = readFileSync(new URL("./herdr-weekly.py", import.meta.url), "utf8");
@@ -80,8 +80,16 @@ test("RUN puts the folder of a mise-only glab on the script's PATH", () => {
   assert.ok(r.stdout.trim().split(":").includes(tools), r.stdout);
 });
 
-test("the stub takes --refresh", () => {
-  const out = execFileSync("python3", [new URL("./herdr-weekly.py", import.meta.url).pathname, "--from", "2026-11-30", "--to", "2026-12-06", "--refresh"], { encoding: "utf8" });
+test("ZONE: $TZ, else the zone /etc/localtime links to", () => {
+  const run = (env) => spawnSync("sh", ["-c", ZONE], { env: { PATH: process.env.PATH, ...env }, encoding: "utf8" }).stdout.trim();
+  assert.equal(run({ TZ: "America/New_York" }), "America/New_York");
+  assert.equal(run({ TZ: ":Asia/Tokyo" }), "Asia/Tokyo");
+  const link = execFileSync("readlink", ["/etc/localtime"], { encoding: "utf8" }).trim();
+  assert.equal(run({}), link.replace(/^.*zoneinfo\//, ""));
+});
+
+test("the stub takes --tz and --refresh", () => {
+  const out = execFileSync("python3", [new URL("./herdr-weekly.py", import.meta.url).pathname, "--from", "2026-11-30", "--to", "2026-12-06", "--tz", "Europe/Warsaw", "--refresh"], { encoding: "utf8" });
   assert.equal(JSON.parse(out).window.from, "2026-11-30");
 });
 

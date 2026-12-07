@@ -20,7 +20,10 @@ export function shiftWeek(week, n) {
   return { from: ymd(monday), to: ymd(addDays(monday, 6)) };
 }
 
-export const weekKey = (week) => `${week.from}_${week.to}`;
+export const scriptArgs = (week, zone, refresh) =>
+  ["--from", week.from, "--to", week.to, "--tz", zone, ...(refresh ? ["--refresh"] : [])];
+
+export const weekKey =(week) => `${week.from}_${week.to}`;
 
 export const isCurrent = (week, now) => weekOf(now).from === week.from;
 

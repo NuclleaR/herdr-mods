@@ -1,4 +1,6 @@
-export const CHECK = `[ -e "$HOME/.local/bin/herdr-weekly" ] && echo yes || echo no`;
+export const ZONE = `z="\${TZ#:}"; [ -n "$z" ] || z="$(readlink /etc/localtime)"; echo "\${z##*zoneinfo/}"`;
+
+export const CHECK =`[ -e "$HOME/.local/bin/herdr-weekly" ] && echo yes || echo no`;
 
 export const INSTALL = `dir="$HOME/.local/bin"
 f="$dir/herdr-weekly"

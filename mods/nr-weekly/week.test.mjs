@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  WEEKLY, weekOf, shiftWeek, weekKey, isCurrent, normalize, taskStats, resumeSession, taskDays, ranked, headline, hasPerDay, plainInline, withResumeLinks, resumeIdOf, analysisNote,
+  WEEKLY, weekOf, shiftWeek, weekKey, isCurrent, normalize, taskStats, resumeSession, taskDays, ranked, headline, hasPerDay, plainInline, withResumeLinks, resumeIdOf, analysisNote, scriptArgs,
   hm, cacheGet, cachePut, needsFetch, stamp, pollPending,
 } from "./week.js";
 
@@ -112,6 +112,11 @@ test("normalize: the report, the plan, where_stopped and per_day", () => {
   assert.equal(bare.report, null);
   assert.deepEqual(bare.plan, []);
 });
+
+test("scriptArgs: the week, herdr's zone, --refresh only when asked", () => {
+  const week = { from: "2026-12-07", to: "2026-12-13" };
+  assert.deepEqual(scriptArgs(week, "Europe/Warsaw", false), ["--from", "2026-12-07", "--to", "2026-12-13", "--tz", "Europe/Warsaw"]);
+  assert.deepEqual(scriptArgs(week, "Europe/Warsaw", true), ["--from", "2026-12-07", "--to", "2026-12-13", "--tz", "Europe/Warsaw", "--refresh"]);});
 
 test("analysisNote: when the analysis was made, stale, or missing", () => {
   const d = normalize({ ...sample(), analysis_generated_at: "2026-12-07T14:05:00+02:00", analysis_stale: true });

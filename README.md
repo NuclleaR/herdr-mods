@@ -81,7 +81,7 @@ its own defaults, and a broken value counts as the default.
 | Timeline | Refresh while hidden | 0 | 0–600 |
 | PRs, Board | MR list refresh (one value, shown under both) | 120 s | 0–3600 |
 | Board | Stale after | 5 days | 0–90 |
-| Weekly | Refresh every (the current week; 0 = only ↻) | 3 h | 0–168 |
+| Weekly | Refresh this week every (the current week only; numbers, not the analysis; 0 = only ↻) | 3 h | 0–168 |
 | Worktrees | Refresh | 120 s | 0–3600 |
 | Worktrees | `git fetch` timeout | 30 s | 5–300 |
 | Just | Run a recipe in | Split below | Split below / New tab |
