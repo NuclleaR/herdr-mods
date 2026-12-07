@@ -7,7 +7,7 @@ import {
 } from "./branch-pr.js";
 import { MERGE_METHOD } from "./merge-methods.js";
 import { mergeRequest } from "./merge.js";
-import { hasBoard, showBoard } from "./main-stack.js";
+import { hasView, showView } from "./main-stack.js";
 import { execTool } from "./exec-tool.js";
 import { openBranch } from "./worktree.js";
 import { openUrl } from "./open-link.js";
@@ -560,9 +560,9 @@ export default class MyPrs extends View {
           .child(tabButton("branch", "Branch"))
           .child(tabButton("mine", `Mine ${this.mrs.length}`)))
         .child(div().flex_1())
-        .when(Boolean(repo) && hasBoard(), (e) => e.child(div().id("prs-board").size(22).flex().items_center().justify_center().rounded(5).cursor_pointer().text_color(t.dim)
+        .when(Boolean(repo) && hasView("board"),(e) => e.child(div().id("prs-board").size(22).flex().items_center().justify_center().rounded(5).cursor_pointer().text_color(t.dim)
           .hover((s) => s.bg(t.hover).text_color(t.foreground))
-          .on_click(() => showBoard())
+          .on_click(() => showView("board"))
           .child("▦")))
         .child(div().id("prs-refresh").size(22).flex().items_center().justify_center().rounded(5).cursor_pointer().text_color(t.dim)
           .hover((s) => s.bg(t.hover).text_color(t.foreground))

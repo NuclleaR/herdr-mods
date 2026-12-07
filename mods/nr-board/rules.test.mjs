@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BOARD, COLORS, DEFAULT_COLUMNS, boardRepo, colorOf, primaryTarget, columnsFor, matches, columnOf, applyMove, labelChange, moveTargets } from "./rules.js";
+import { BOARD, COLORS, DEFAULT_COLUMNS, TITLE, titleOf, KINDS, visible, boardRepo, colorOf, primaryTarget, columnsFor, matches, columnOf, applyMove, labelChange, moveTargets } from "./rules.js";
 
 const { columns } = DEFAULT_COLUMNS;
 const card = (over = {}) => ({ mr: true, approved: false, draft: false, ci: null, labels: [], ...over });
@@ -80,6 +80,32 @@ test("columnsFor", () => {
   assert.deepEqual(columnsFor({ k: custom }, "k"), custom);
   assert.deepEqual(columnsFor({ k: custom }, "other"), DEFAULT_COLUMNS);
   assert.deepEqual(columnsFor({ k: { columns: "x" } }, "k"), DEFAULT_COLUMNS);
+  assert.deepEqual(columnsFor({ k: { title: "PV" } }, "k"), { ...DEFAULT_COLUMNS, title: "PV" });
+});
+
+test("titleOf: the repo's board name, else Project board", () => {
+  assert.equal(TITLE, "Project board");
+  assert.equal(titleOf(undefined), "Project board");
+  assert.equal(titleOf(DEFAULT_COLUMNS), "Project board");
+  assert.equal(titleOf({ title: "  " }), "Project board");
+  assert.equal(titleOf({ title: " PV sprint " }), "PV sprint");
+});
+
+test("visible: search title and branch, any case; kind MRs or worktrees", () => {
+  const mr = { mr: true, title: "Settings theme row", branch: "PV-6817-settings-theme" };
+  const wt = { mr: false, branch: "partner-dashboard-ui" };
+  assert.deepEqual(KINDS, ["all", "mrs", "worktrees"]);
+  assert.equal(visible(mr), true);
+  assert.equal(visible(mr, { query: "  THEME " }), true);
+  assert.equal(visible(mr, { query: "pv-6817" }), true);
+  assert.equal(visible(mr, { query: "paypal" }), false);
+  assert.equal(visible(wt, { query: "dashboard" }), true);
+  assert.equal(visible(wt, { query: "theme" }), false);
+  assert.equal(visible(mr, { kind: "mrs" }), true);
+  assert.equal(visible(mr, { kind: "worktrees" }), false);
+  assert.equal(visible(wt, { kind: "worktrees" }), true);
+  assert.equal(visible(wt, { kind: "mrs" }), false);
+  assert.equal(visible(wt, { kind: "mrs", query: "dashboard" }), false);
 });
 
 test("boardRepo: the repo it opened for", () => {

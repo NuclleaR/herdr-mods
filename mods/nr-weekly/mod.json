@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Weekly",
+  "overlay": { "kind": "popup", "width": 2, "height": 2 },
+  "palette": [
+    { "title": "Weekly", "command": "mod.open", "args": { "name": "nr-weekly" }, "words": "week report agent time sessions tasks" }
+  ]
+}

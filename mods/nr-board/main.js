@@ -1,7 +1,7 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
 import { checking, closeOverlay, focused, notify, panes, props, setShared, shared, spaces, theme } from "herdr";
-import { showTerminals, toggleBoard } from "./main-stack.js";
+import { showTerminals, toggleView } from "./main-stack.js";
 import { execTool } from "./exec-tool.js";
 import { openBranch } from "./worktree.js";
 import { openUrl } from "./open-link.js";
@@ -15,7 +15,7 @@ import { defaultBase, mergeState, parseWorktrees } from "./wt-git.js";
 import { fetchMergeRequests } from "./wt-forge.js";
 import { confirmLines, gitAt, must, removeWorktree, worktreeSnapshot } from "./wt-remove.js";
 import { MOD, STALE } from "./settings-spec.js";
-import { BOARD, COLORS, boardRepo, colorOf, columnOf, columnsFor, moveTargets, primaryTarget } from "./rules.js";
+import { BOARD, COLORS, KINDS, TITLE, titleOf, visible, boardRepo, colorOf, columnOf, columnsFor, moveTargets, primaryTarget } from "./rules.js";
 import { enteredAt, isStale } from "./stale.js";
 import { fetchHistory, newMrUrl, setLabels } from "./forge.js";
 
@@ -60,7 +60,7 @@ export default class Board extends View {
   init(_props, cx) {
     this.overlay = props()?.overlay ?? null;
     if (this.overlay) {
-      toggleBoard();
+      toggleView("board");
       closeOverlay(this.overlay);
       return;
     }
@@ -70,6 +70,9 @@ export default class Board extends View {
     this.gen = 0;
     this.editing = false;
     this.inputs = null;
+    this.kind = "all";
+    this.search = InputState.new({ placeholder: "🔍 Title or branch" });
+    this.search.on("change", (_e, cx) => cx.notify());
     this.reset();
     if (checking()) return;
     this.follow(cx);
@@ -463,12 +466,15 @@ export default class Board extends View {
   layout() {
     const { columns, order } = this.rules();
     const mine = new Set(this.items.map((i) => i.branch));
-    const trees = this.wtList.filter((wt) => wt.branch && wt.branch !== this.defaultBranch && !mine.has(wt.branch));
+    const filter = { query: this.search.value(), kind: this.kind };
+    const items = this.items.filter((i) => visible({ mr: true, title: i.title, branch: i.branch }, filter));
+    const trees = this.wtList.filter((wt) => wt.branch && wt.branch !== this.defaultBranch && !mine.has(wt.branch)
+      && visible({ mr: false, branch: wt.branch }, filter));
     const byColumn = new Map(columns.map((c) => [c, { mrs: [], trees: [] }]));
-    for (const item of this.items) byColumn.get(columnOf(ruleCard(item), columns))?.mrs.push(item);
+    for (const item of items) byColumn.get(columnOf(ruleCard(item), columns))?.mrs.push(item);
     for (const wt of trees) byColumn.get(columnOf({ mr: false, approved: false, draft: false, ci: null, labels: [] }, columns))?.trees.push(wt);
     const shown = order.map((name) => columns.find((c) => c.name === name)).filter(Boolean);
-    return { columns, order, byColumn, shown, trees };
+    return { columns, order, byColumn, shown, items, trees };
   }
 
   board(t, view) {
@@ -490,13 +496,13 @@ export default class Board extends View {
 
   statusStrip(t, view) {
     const days = readSetting(shared(KEY), MOD, STALE);
-    const { columns, byColumn, shown, trees } = view;
-    const stale = this.items.filter((item) => {
+    const { columns, byColumn, shown, items, trees } = view;
+    const stale = items.filter((item) => {
       const column = columnOf(ruleCard(item), columns);
       return column && isStale(enteredAt(column, this.history.get(item.id)?.history ?? null, item.created), Date.now(), days);
     }).length;
     return h_flex().flex_none().h(30).px(16).gap(14).items_center().font_family(MONO).text_size(11.5).text_color(t.dim)
-      .child(div().child(`${this.items.length} MRs${trees.length ? ` · ${trees.length} worktrees` : ""}`))
+      .child(div().child(`${items.length} MRs${trees.length ? ` · ${trees.length} worktrees` : ""}`))
       .children(shown.map((column) => h_flex().gap(5).items_center()
         .child(div().size(6).rounded(3).bg(PAINT[colorOf(column)](t)))
         .child(`${byColumn.get(column).mrs.length + byColumn.get(column).trees.length} ${column.name.toLowerCase()}`)))
@@ -524,9 +530,17 @@ export default class Board extends View {
     const view = this.repo && !this.editing ? this.layout() : null;
     return v_flex().id("nr-board").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13).bg(t.background)
       .child(h_flex().h(44).flex_none().px(16).gap(10).items_center()
-        .child(div().font_semibold().child("MR board"))
+        .child(div().font_semibold().child(titleOf(this.repo ? this.rules() : null)))
         .child(div().min_w(0).truncate().font_family(MONO).text_size(11.5).text_color(t.dim).child(this.repo?.path ?? ""))
         .child(div().flex_1())
+        .when(Boolean(view), (e) => e
+          .child(Input.new(this.search).w(240).h(26).px(8).items_center().rounded(6).bg(t.raised).text_size(12))
+          .child(h_flex().gap(2).p(2).rounded(7).bg(t.raised)
+            .children(KINDS.map((kind) => div().id(`board-kind-${kind}`).h(22).px(8).flex().items_center().rounded(5).cursor_pointer().text_size(12)
+              .when(this.kind === kind, (el) => el.bg(t.selected).text_color(t.foreground))
+              .when(this.kind !== kind, (el) => el.text_color(t.dim).hover((s) => s.text_color(t.foreground)))
+              .on_click((_e, cx) => { this.kind = kind; cx.notify(); })
+              .child({ all: "All", mrs: "MRs", worktrees: "Worktrees" }[kind])))))
         .when(Boolean(this.repo), (e) => e
           .child(icon("board-edit", "⚙", () => {
             this.editing = !this.editing;
@@ -551,8 +565,8 @@ export default class Board extends View {
   }
 
   change(fn) {
-    const { columns, order } = this.rules();
-    const next = { columns: columns.map((c) => ({ ...c, when: { ...c.when }, ...(c.move ? { move: { ...c.move } } : {}) })), order: [...order] };
+    const { columns, order, title } = this.rules();
+    const next = { columns: columns.map((c) => ({ ...c, when: { ...c.when }, ...(c.move ? { move: { ...c.move } } : {}) })), order: [...order], ...(title ? { title } : {}) };
     fn(next);
     this.saveRules(next);
   }
@@ -580,8 +594,24 @@ export default class Board extends View {
     });
   }
 
+  resetColumns() {
+    const { title } = this.rules();
+    this.saveRules(title ? { title } : null);
+  }
+
   makeInputs(columns) {
     this.inputs = {};
+    const title = this.rules().title ?? "";
+    const titleState = InputState.new({ placeholder: TITLE });
+    titleState.set_value(title);
+    const commitTitle = (_e, cx) => {
+      const text = titleState.value().trim();
+      if (text !== title) this.change((n) => { if (text) n.title = text; else delete n.title; });
+      cx.notify();
+    };
+    titleState.on("blur", commitTitle);
+    titleState.on("submit", commitTitle);
+    this.inputs.title = titleState;
     columns.forEach((c, i) => {
       const values = { name: c.name, label: c.when?.label ?? "", add: (c.move?.add ?? []).join(", "), remove: (c.move?.remove ?? []).join(", ") };
       for (const [field, value] of Object.entries(values)) {
@@ -617,6 +647,9 @@ export default class Board extends View {
     const tri = [undefined, true, false];
     const label = (text) => div().font_family(MONO).text_size(11).text_color(t.dim).child(text);
     return v_flex().id("board-editor").flex_1().min_h(0).overflow_y_scrollbar().px(16).pb(16).gap(10)
+      .child(h_flex().gap(8).items_center()
+        .child(label("BOARD NAME"))
+        .child((this.inputs?.title ? Input.new(this.inputs.title) : div()).w(260).h(26).px(8).items_center().rounded(6).bg(t.raised).text_size(12)))
       .child(div().text_size(12).text_color(t.dim).child("A card goes to the first column whose conditions all hold (top to bottom). A column with labels to add or remove is a move target. ← → set the order on screen."))
       .children(columns.map((c, i) => v_flex().id(`rule-${i}`).flex_none().pl(12).pr(10).py(10).gap(8).rounded(6).bg(t.raised)
         .border_l(3).border_color(PAINT[colorOf(c)](t))
@@ -656,7 +689,7 @@ export default class Board extends View {
           n.columns.push({ name: `Column ${k}`, color: "grey", when: {} });
           n.order.push(`Column ${k}`);
         })))
-        .child(this.button(t, "rule-reset", "Reset", () => this.saveRules(null))))
+        .child(this.button(t, "rule-reset", "Reset", () => this.resetColumns())))
       .child(div().font_family(MONO).text_size(11).text_color(t.dim).child(`Screen order: ${order.join(" · ")}`));
   }
 }

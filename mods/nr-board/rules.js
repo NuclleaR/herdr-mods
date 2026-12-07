@@ -24,9 +24,25 @@ const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 
 export const boardRepo = (props, shared) => props?.repo ?? shared;
 
+export const KINDS = ["all", "mrs", "worktrees"];
+
+export function visible(card, { query = "", kind = "all" } = {}) {
+  if (kind === "mrs" && !card.mr) return false;
+  if (kind === "worktrees" && card.mr) return false;
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return [card.title, card.branch].some((s) => typeof s === "string" && s.toLowerCase().includes(q));
+}
+
+export const TITLE = "Project board";
+
+export const titleOf = (entry) => (typeof entry?.title === "string" && entry.title.trim() ? entry.title.trim() : TITLE);
+
 export function columnsFor(store, key) {
   const entry = store && typeof store === "object" ? store[key] : undefined;
-  if (!entry || !Array.isArray(entry.columns) || !Array.isArray(entry.order)) return DEFAULT_COLUMNS;
+  if (!entry || !Array.isArray(entry.columns) || !Array.isArray(entry.order)) {
+    return typeof entry?.title === "string" ? { ...DEFAULT_COLUMNS, title: entry.title } : DEFAULT_COLUMNS;
+  }
   return entry;
 }
 

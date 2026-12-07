@@ -1,0 +1,27 @@
+{
+  "description": "Weekly report in its own tab (Weekly in the tab bar, palette: Weekly; focuses the tab when the space has one): KPIs, agent time per day, tasks by MR state with what was done and the next step. The data comes from ~/.local/bin/herdr-weekly on the space's machine; Install puts a stub there",
+  "title": "Weekly",
+  "icons": [
+    "weekly.svg"
+  ],
+  "button": {
+    "id": "weekly",
+    "label": "Weekly",
+    "icon": "weekly.svg",
+    "switch": true
+  },
+  "lib": [
+    "exec-tool.js",
+    "open-link.js",
+    "link-rules.js",
+    "settings.js",
+    "poll.js"
+  ],
+  "programs": [
+    "python3"
+  ],
+  "order": 12,
+  "settings": [
+    { "key": "refresh_hours", "label": "Refresh every (0 = only ↻)", "description": "How old the current week's data may get before the view runs herdr-weekly again. Past weeks run it only on ↻.", "kind": "number", "unit": "h", "default": 3, "min": 0, "max": 168 }
+  ]
+}

@@ -1,8 +1,8 @@
 {
   "place": "none",
-  "title": "MR board",
+  "title": "Project board",
   "overlay": { "kind": "popup", "width": 2, "height": 2 },
   "palette": [
-    { "title": "MR board", "command": "mod.open", "args": { "name": "nr-board" }, "words": "kanban board merge requests pull requests" }
+    { "title": "Project board", "command": "mod.open", "args": { "name": "nr-board" }, "words": "kanban board merge requests pull requests MR" }
   ]
 }

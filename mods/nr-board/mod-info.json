@@ -1,5 +1,5 @@
 {
-  "description": "MR board in place of the terminals (Board in the tab bar, Alt+B, ▦ in the PRs panel, palette: MR board; a tab click goes back): your open MRs / PRs and the repo's worktrees without one, in columns set by per-repo rules; buttons move a card by changing its labels; a card that sits in a column too long turns red",
+  "description": "MR board in place of the terminals (Board in the tab bar, Alt+B, ▦ in the PRs panel, palette: Project board; a tab click goes back; ⚙ renames it per repo): your open MRs / PRs and the repo's worktrees without one, in columns set by per-repo rules; buttons move a card by changing its labels; a card that sits in a column too long turns red",
   "title": "Board",
   "main_view": "board",
   "icons": [

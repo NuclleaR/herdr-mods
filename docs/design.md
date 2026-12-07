@@ -18,7 +18,7 @@ Not published on herdr.dev (no `herdr-mod` topic).
 - Repo `NuclleaR/herdr-mods`, public, at `~/dev/herdr-mods`.
 - Prefix `nr-` for every mod, the built clones, the layout, the links file and
   the `shared()` keys (`nr.repo`, `nr.git`, `nr.just`, `nr.panels`, `nr.switches`,
-  `nr.settings`, `nr.just.pins`, `nr.prs.mergeMethod`, `nr.mrs`, `nr.board`).
+  `nr.settings`, `nr.just.pins`, `nr.prs.mergeMethod`, `nr.mrs`, `nr.board`, `nr.weekly`).
 - CLI named `hm` (short to type).
 - Tools run with the PATH a terminal has, not Herdr's plain one: many live in
   mise, `~/.cargo/bin` or `~/.local/bin`. `lib/exec-tool.js` runs a tool
@@ -52,6 +52,7 @@ Not published on herdr.dev (no `herdr-mod` topic).
 | `nr-vscode` | `open-in-vscode` |
 | `nr-prs` | `my-prs` (without the link handler since `nr-links`); since 2026-12-04 a Branch tab: the focused branch's MR/PR with overview, comments (Send to agent) and checks, parsed in `branch-pr.js`. Plan: `docs/superpowers/plans/2026-12-04-just-and-prs.md`. Since 2026-12-07 Mine reads and writes the MR list cache `shared("nr.mrs")` (per repo, `lib/mr-cache.js`; the fetch is `lib/mr-list.js`), shared with `nr-board`; ▦ opens the board |
 | `nr-board` | new (2026-12-07): MR kanban board. Since 2026-12-07 not a tab: its `main_view` makes `nr-layout` wrap the shipped `main` block in a stack `main-stack` (`main`, `board`), one board for the window that follows the shown space's repo (`shared("nr.repo")`). `lib/main-stack.js` switches it; its `button.stack` makes `nr-tabs` draw a Board toggle, and `nr-tabs`' tab click shows the terminals again; Alt+B opens a 2 px overlay that toggles and closes, like `nr-vscode`. Columns from per-repo rules in `shared("nr.board")` (`rules.js`), moves change labels (`forge.js`), red after N days in a column (`stale.js`, from the label and approval history). Merge comes from `lib/merge.js` and `lib/merge-methods.js` (shared with nr-prs); merged-worktree checks and Remove from `lib/wt-git.js`, `wt-forge.js`, `wt-spaces.js`, `wt-remove.js` (shared with nr-worktrees, moved out of it). Design: `docs/superpowers/specs/2026-12-07-mr-board-design.md`, plan: `docs/superpowers/plans/2026-12-07-mr-board.md` |
+| `nr-weekly` | new (2026-12-07): a week of work in a tab (`tab.new {mod}`; its button and palette command go through a 2 px overlay that shows the space's Weekly tab or makes one; the user's call, not Board's stack). It only draws: `~/.local/bin/herdr-weekly` on the space's machine prints the JSON (run through the login shell, `loginArgv` in `lib/exec-tool.js`), cached per machine and week in `shared("nr.weekly")`. Install / Reinstall put the mod's Python stub there (`install.js`, Reinstall backs the old script up). Design: `docs/superpowers/specs/2026-12-07-weekly-design.md` |
 | `nr-branches` | new: Alt+S branch switcher; reuses `nr-prs`' open-branch logic (`lib/worktree.js`) and quick-open's matcher (`lib/fuzzy.js`) |
 | `nr-ports` | new: listening dev servers and containers by space. A server is a runtime process (node, bun, deno, python, ruby, java, php): Claude Code and VS Code also listen from project folders, so the folder alone can't tell. Opened by the machine's address, not a tunnel |
 | `nr-links` | split from `nr-prs`: Ctrl+click link handler, `nr-links.json`, Links button and palette command |
