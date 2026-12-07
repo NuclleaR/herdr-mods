@@ -9,7 +9,8 @@
     "id": "board",
     "label": "Board",
     "icon": "board.svg",
-    "stack": "board"
+    "stack": "board",
+    "switch": true
   },
   "keys": {
     "global": {
