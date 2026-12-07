@@ -1,42 +1,9 @@
+import { GITLAB_CI, checkState, githubCi } from "./ci-state.js";
+import { GITHUB_READY, MERGE_METHODS, githubMethods, pickMethod } from "./merge-methods.js";
 
-export const GITLAB_CI = {
-  SUCCESS: "ok",
-  FAILED: "bad",
-  RUNNING: "running",
-  PENDING: "running",
-  CREATED: "running",
-  PREPARING: "running",
-  WAITING_FOR_RESOURCE: "running",
-  WAITING_FOR_CALLBACK: "running",
-  SCHEDULED: "running",
-};
-
-const BAD = ["FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED"];
-const RUNNING = ["PENDING", "EXPECTED", "QUEUED", "IN_PROGRESS", "WAITING", "REQUESTED"];
-const OK = ["SUCCESS", "NEUTRAL"];
-
-const checkState = (check) => {
-  const s = check.conclusion || check.state || check.status;
-  if (BAD.includes(s)) return "bad";
-  if (RUNNING.includes(s)) return "running";
-  if (OK.includes(s)) return "ok";
-  if (s === "SKIPPED") return "skipped";
-  return "other";
-};
-
-export function githubCi(checks) {
-  if (!checks?.length) return null;
-  const states = checks.map(checkState);
-  if (states.includes("bad")) return "bad";
-  if (states.includes("running")) return "running";
-  if (states.every((s) => s === "ok" || s === "skipped")) return "ok";
-  return "other";
-}
+export { GITLAB_CI, githubCi, MERGE_METHODS, pickMethod };
 
 const REVIEW = { APPROVED: "approved", CHANGES_REQUESTED: "changes", COMMENTED: "commented", DISMISSED: "commented" };
-
-const GITHUB_READY = new Set(["CLEAN", "HAS_HOOKS", "UNSTABLE"]);
-const CAN_WRITE = new Set(["ADMIN", "MAINTAIN", "WRITE"]);
 
 export function githubOverview(pr, repo = null) {
   const state = pr.state === "MERGED" ? "merged" : pr.state === "CLOSED" ? "closed" : pr.isDraft ? "draft" : "open";
@@ -60,32 +27,8 @@ export function githubOverview(pr, repo = null) {
 
 function githubMerge(pr, state, repo) {
   if (state !== "open" || pr.mergeable !== "MERGEABLE" || !GITHUB_READY.has(pr.mergeStateStatus)) return null;
-  if (!CAN_WRITE.has(repo?.viewerPermission)) return null;
-  const methods = [
-    repo.mergeCommitAllowed && "merge", repo.squashMergeAllowed && "squash", repo.rebaseMergeAllowed && "rebase",
-  ].filter(Boolean);
+  const methods = githubMethods(repo);
   return methods.length ? { methods, commits: pr.commitCount ?? null, deleteBranch: pr.isCrossRepository !== true } : null;
-}
-
-const commitsText = (n) => (n == null ? "The commits" : `The ${n} commit${n === 1 ? "" : "s"}`);
-
-export const MERGE_METHODS = {
-  merge: {
-    button: "Merge pull request", title: "Create a merge commit",
-    description: () => "All commits from this branch will be added to the base branch via a merge commit.",
-  },
-  squash: {
-    button: "Squash and merge", title: "Squash and merge",
-    description: (n) => `${commitsText(n)} from this branch will be combined into one commit in the base branch.`,
-  },
-  rebase: {
-    button: "Rebase and merge", title: "Rebase and merge",
-    description: (n) => `${commitsText(n)} from this branch will be rebased and added to the base branch.`,
-  },
-};
-
-export function pickMethod(methods, remembered) {
-  return methods.includes(remembered) ? remembered : methods[0];
 }
 
 export function gitlabOverview(mr, approvals) {

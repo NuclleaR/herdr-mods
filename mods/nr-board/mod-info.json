@@ -1,0 +1,47 @@
+{
+  "description": "MR board in place of the terminals (Board in the tab bar, Alt+B, ▦ in the PRs panel, palette: MR board; a tab click goes back): your open MRs / PRs and the repo's worktrees without one, in columns set by per-repo rules; buttons move a card by changing its labels; a card that sits in a column too long turns red",
+  "title": "Board",
+  "main_view": "board",
+  "icons": [
+    "board.svg"
+  ],
+  "button": {
+    "id": "board",
+    "label": "Board",
+    "icon": "board.svg",
+    "stack": "board"
+  },
+  "keys": {
+    "global": {
+      "alt-b": "mod.open:nr-board"
+    }
+  },
+  "lib": [
+    "main-stack.js",
+    "exec-tool.js",
+    "open-link.js",
+    "link-rules.js",
+    "worktree.js",
+    "settings.js",
+    "poll.js",
+    "mr-cache.js",
+    "mr-list.js",
+    "ci-state.js",
+    "merge-methods.js",
+    "merge.js",
+    "wt-git.js",
+    "wt-forge.js",
+    "wt-spaces.js",
+    "wt-remove.js"
+  ],
+  "programs": [
+    "glab|gh",
+    "git"
+  ],
+  "order": 11,
+  "settings": [
+    { "key": "hotkey", "label": "Hotkey", "description": "Shows the board in place of the terminals, or the terminals again. Saved in Herdr's keys.json.", "kind": "key", "section": "global", "default": "alt-b", "binds": "mod.open:nr-board" },
+    { "key": "refresh", "store": "nr-mrs", "label": "MR list refresh (0 = off)", "description": "How often the MR / PR list (PRs panel and board) and the PRs Branch tab ask glab or gh again. Shared by PRs and Board.", "kind": "number", "unit": "s", "default": 120, "min": 0, "max": 3600 },
+    { "key": "stale_days", "label": "Stale after (0 = off)", "description": "A card that has sat in its column this many days turns red.", "kind": "number", "unit": "days", "default": 5, "min": 0, "max": 90 }
+  ]
+}

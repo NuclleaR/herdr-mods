@@ -269,7 +269,10 @@ gen_buttons() {
         elif .button then .button as $b
           | (if $b.switch then "panelOn(\($b.id | tojson))" else "true" end) as $on
           | "run(\"mod.open\", { name: \($name | tojson) })" as $open
-          | if $b.label then
+          | if $b.stack then
+              "(findNode(root, \"main-stack\")?.active === \($b.stack | tojson))" as $shown
+              | "        .when(panelIcons && Boolean(findNode(root, \"main-stack\")), el => el.child(h_flex().id(\("nr-\($b.id)" | tojson)).h(28).px(9).gap(6).flex_none().items_center().rounded(7).text_size(12.5).when(\($shown), el => el.bg(t.selected)).text_color(\($shown) ? t.foreground : t.muted).hover(s => s.bg(t.hover)).accessibility_label(\($b.label | tojson)).when(!panelLabels, el => el.tooltip(\($b.label | tojson))).on_mouse_down(\"left\", stop).on_click(() => run(\"layout.select\", { stack: \"main-stack\", child: \($shown) ? \"main\" : \($b.stack | tojson) })).child(svg(\(icon($b.icon))).size(14)).when(panelLabels, el => el.child(\($b.label | tojson)))))"
+            elif $b.label then
               "        .when(panelIcons && \($on), el => el.child(h_flex().id(\("nr-\($b.id)" | tojson)).h(28).px(9).gap(6).flex_none().items_center().rounded(7).text_size(12.5).text_color(t.muted).hover(s => s.bg(t.hover)).accessibility_label(\($b.label | tojson)).when(!panelLabels, el => el.tooltip(\($b.label | tojson))).on_mouse_down(\"left\", stop).on_click(() => \($open)).child(svg(\(icon($b.icon))).size(14)).when(panelLabels, el => el.child(\($b.label | tojson)))))"
             else
               "        .when(\($on), el => el.child(button(\($b.id | tojson), svg(\(icon($b.icon))).size(14), \(($b.tooltip // $name) | tojson), () => \($open))))"
@@ -308,12 +311,13 @@ build_tabs() {
     local out="$1" mods="$2" version="$3" tmp="$4" from patches name icon repo git just line file
     local anchor='panelButton("changes", "Changes"' panels='shared("workspace.panels") ?? ["files", "changes"]'
     local sync='this.syncPanel(space, panel, body, enabled, cx);'
+    local select='else run("tab.select", { id: c.id });'
     local labels='const panelWidths = (' icons='const iconWidths = '
     from="$HERDR_HOME/mods/sheet-tabs" patches="$(src)/patches/tabs"
 
     cp -R "$from" "$out"
     drop_generated "$out"
-    for line in "$anchor" "$panels" "$sync" "$labels" "$icons" 'render(cx) {'; do
+    for line in "$anchor" "$panels" "$sync" "$select" "$labels" "$icons" 'render(cx) {'; do
         exactly_one "$line" "$out/main.js" "sheet-tabs mod" || return 1
     done
 
@@ -323,6 +327,7 @@ build_tabs() {
 
     { echo 'import { myPanels, panelOn, nrWidths } from "./panels.js";'
       echo 'import { checkClones } from "./clone-check.js";'
+      echo 'import { showTerminals } from "./main-stack.js";'
       [[ $repo == true ]] && echo 'import { repoSpace } from "./repo-space.js";'
       [[ $just == true ]] && echo 'import { justSpace } from "./just-space.js";'
       [[ $git == true ]] && echo 'import { gitSpace } from "./git-space.js";'
@@ -330,6 +335,7 @@ build_tabs() {
           -e "/$sync/r $tmp/start.txt" \
           -e "s|$labels|const panelWidths = nrWidths(true) + (|" \
           -e "s|$icons|const iconWidths = nrWidths(false) + |" \
+          -e 's|else run("tab.select", { id: c.id });|else { run("tab.select", { id: c.id }); showTerminals(); }|' \
           -e 's|shared("workspace.panels") ?? \["files", "changes"\]|[...(&), ...myPanels()]|' \
           "$out/main.js"
     } > "$out/main.js.new"
@@ -342,7 +348,7 @@ build_tabs() {
     jq --arg v "$version" '.cloned_from = {name: "sheet-tabs", version: $v}' "$out/mod.json" > "$out/mod.json.new"
     mv "$out/mod.json.new" "$out/mod.json"
 
-    cp "$patches"/*.js "$(src)/lib/switches.js" "$(src)/lib/exec-tool.js" "$(src)/lib/settings.js" "$out/"
+    cp "$patches"/*.js "$(src)/lib/switches.js" "$(src)/lib/exec-tool.js" "$(src)/lib/settings.js" "$(src)/lib/main-stack.js" "$out/"
     gen_module <<< "$mods" > "$out/buttons.js"
     while IFS=$'\t' read -r name icon; do
         cp "$(src)/mods/$name/$icon" "$out/"
@@ -388,7 +394,7 @@ build_layout() {
     while IFS= read -r what; do
         count="$(jq --arg k "${what% *}" --arg v "${what#* }" '[.. | objects | select(.[$k]? == $v)] | length' "$shipped")"
         [[ $count == 1 ]] || { warn "The shipped main layout no longer has exactly one $what block"; return 1; }
-    done < <(printf '%s\n' 'mod sheet-tabs' 'mod files' 'id panel-body'; jq -r '.[] | .replaces // empty | "mod \(.)"' <<< "$mods")
+    done < <(printf '%s\n' 'mod sheet-tabs' 'mod files' 'id panel-body' 'id main'; jq -r '.[] | .replaces // empty | "mod \(.)"' <<< "$mods")
 
     jq --argjson mods "$mods" --argjson tabs "$tabs" --argjson files "$files" --arg v "$version" '
         ($mods | map(select(.link_handler) | .name)) as $links
@@ -397,6 +403,10 @@ build_layout() {
         | if $files then (.. | objects | select(.mod? == "files") | .mod) |= "nr-files" else . end
         | reduce ($mods[] | select(.replaces)) as $m (.; (.. | objects | select(.mod? == $m.replaces) | .mod) |= $m.name)
         | (.. | objects | select(.id? == "panel-body") | .children) += [$mods[] | select(.panel) | {id: .panel.id, type: "block", content: ({mod: .name} + (if $props then {props: $props} else {} end))}]
+        | [$mods[] | select(.main_view) | {id: .main_view, type: "block", content: ({mod: .name} + (if $props then {props: $props} else {} end))}] as $views
+        | if ($views | length) > 0 then
+            (.. | objects | select(any(.children[]?; .id? == "main")) | .children) |= map(if .id == "main" then {id: "main-stack", type: "stack", active: "main", children: ([.] + $views)} else . end)
+          else . end
         | .link_handlers = ($links + ((.link_handlers // []) - $links))
         | .cloned_from = {name: "main", version: $v}
     ' "$shipped" > "$out"

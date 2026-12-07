@@ -13,6 +13,16 @@ mods/*/worktree.js
 mods/*/fuzzy.js
 mods/*/settings.js
 mods/*/poll.js
+mods/*/mr-cache.js
+mods/*/mr-list.js
+mods/*/ci-state.js
+mods/*/merge-methods.js
+mods/*/merge.js
+mods/*/wt-git.js
+mods/*/wt-forge.js
+mods/*/wt-spaces.js
+mods/*/wt-remove.js
+mods/*/main-stack.js
 
 # scripts/package.sh output
 dist/

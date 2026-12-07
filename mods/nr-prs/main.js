@@ -2,16 +2,19 @@ import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, TextView } from "gpui-base";
 import { checking, focused, notify, panes, props, run, settings, setShared, shared, spaces, theme } from "herdr";
 import {
-  GITLAB_CI, githubCi, githubOverview, gitlabOverview, githubThreads, gitlabThreads, unresolved,
+  githubOverview, gitlabOverview, githubThreads, gitlabThreads, unresolved,
   summary, githubStages, gitlabStages, agentText, threadsText, ago, duration, MERGE_METHODS, pickMethod,
 } from "./branch-pr.js";
-const MERGE_METHOD = "nr.prs.mergeMethod";
+import { MERGE_METHOD } from "./merge-methods.js";
+import { mergeRequest } from "./merge.js";
+import { hasBoard, showBoard } from "./main-stack.js";
 import { execTool } from "./exec-tool.js";
 import { openBranch } from "./worktree.js";
 import { openUrl } from "./open-link.js";
 import { KEY, readSetting } from "./settings.js";
 import { TICK, due } from "./poll.js";
-import { MOD, REFRESH } from "./settings-spec.js";
+import { CACHE_REFRESH, MRS, cachedList, storeList } from "./mr-cache.js";
+import { FORGES, fetchItems } from "./mr-list.js";
 
 function focusedPlace() {
   const space = spaces().find((s) => s.active), f = focused();
@@ -21,113 +24,6 @@ function focusedPlace() {
 }
 
 const runTool = (tool, args) => execTool(tool, args);
-
-function textOn(hex) {
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  return (r * 299 + g * 587 + b * 114) / 1000 > 128 ? "#1F1E24" : "#FFFFFF";
-}
-
-const GITLAB_STATUS = {
-  conflict: { text: "Conflicts", kind: "bad" },
-  discussions_not_resolved: { text: "Unresolved threads", kind: "warn" },
-  need_rebase: { text: "Needs rebase", kind: "warn" },
-  not_approved: { text: "Needs approval", kind: "warn" },
-  mergeable: { text: "Ready", kind: "ok" },
-  unchecked: { text: "Checking", kind: "muted" },
-  checking: { text: "Checking", kind: "muted" },
-  draft_status: null,
-};
-
-function gitlabStatus(status) {
-  if (status in GITLAB_STATUS) return GITLAB_STATUS[status];
-  return { text: status.replaceAll("_", " "), kind: "muted" };
-}
-
-function githubStatus(pr) {
-  if (pr.mergeable === "CONFLICTING") return { text: "Conflicts", kind: "bad" };
-  if (pr.isDraft) return null;
-  if (pr.reviewDecision === "CHANGES_REQUESTED") return { text: "Changes requested", kind: "warn" };
-  if (pr.mergeable === "UNKNOWN" || pr.mergeStateStatus === "UNKNOWN") return { text: "Checking", kind: "muted" };
-  if (pr.mergeStateStatus === "BEHIND") return { text: "Needs rebase", kind: "warn" };
-  if (pr.mergeStateStatus === "UNSTABLE") return { text: "Checks failing", kind: "bad" };
-  if (pr.reviewDecision === "REVIEW_REQUIRED") return { text: "Needs review", kind: "warn" };
-  if (pr.mergeStateStatus === "CLEAN" || pr.mergeStateStatus === "HAS_HOOKS") return { text: "Ready", kind: "ok" };
-  return { text: pr.mergeStateStatus.toLowerCase().replaceAll("_", " "), kind: "muted" };
-}
-
-async function addGitlabDetails(items, { host, path }) {
-  if (!items.length) return;
-  const iids = items.map((item) => JSON.stringify(String(item.iid))).join(",");
-  const query = `query { project(fullPath: ${JSON.stringify(path)}) { mergeRequests(iids: [${iids}]) { nodes { iid headPipeline { status } approvedBy { count } } } } }`;
-  try {
-    const result = await runTool("glab", ["api", "graphql", ...(host ? ["--hostname", host] : []), "-f", `query=${query}`]);
-    if (result.code !== 0) return;
-    const nodes = JSON.parse(result.stdout).data.project.mergeRequests.nodes;
-    const details = new Map(nodes.map((node) => [node.iid, node]));
-    for (const item of items) {
-      const node = details.get(String(item.iid));
-      const value = node?.headPipeline?.status;
-      item.ci = value ? GITLAB_CI[value] ?? "other" : null;
-      item.approved = (node?.approvedBy?.count ?? 0) > 0;
-    }
-  } catch {}
-}
-
-const FORGES = {
-  gitlab: {
-    tool: "glab",
-    title: "Merge requests",
-    args: ({ host, path }) => [
-      "api",
-      ...(host ? ["--hostname", host] : []),
-      `projects/${encodeURIComponent(path)}/merge_requests?scope=created_by_me&state=opened&order_by=updated_at&sort=desc&per_page=50&with_labels_details=true&with_merge_status_recheck=true`,
-    ],
-    item: (mr) => ({
-      id: mr.id, title: mr.title, url: mr.web_url, draft: mr.draft, ref: mr.references.full, labels: mr.labels,
-      branch: mr.source_branch, updated: mr.updated_at, iid: mr.iid, ci: null, approved: false,
-      status: mr.has_conflicts ? GITLAB_STATUS.conflict : gitlabStatus(mr.detailed_merge_status),
-      comments: mr.user_notes_count,
-    }),
-  },
-  github: {
-    tool: "gh",
-    title: "Pull requests",
-    args: ({ host, path }) => [
-      "pr", "list", "--repo", host ? `${host}/${path}` : path, "--author", "@me", "--state", "open",
-      "--limit", "50", "--json", "number,title,url,isDraft,headRefName,updatedAt,statusCheckRollup,labels,mergeable,mergeStateStatus,reviewDecision,latestReviews,comments",
-    ],
-    item: (pr, { path }) => ({
-      id: pr.number, title: pr.title, url: pr.url, draft: pr.isDraft, ref: `${path}#${pr.number}`,
-      branch: pr.headRefName, updated: pr.updatedAt, ci: githubCi(pr.statusCheckRollup),
-      labels: pr.labels.map((l) => ({ name: l.name, color: `#${l.color}`, text_color: textOn(l.color) })),
-      status: githubStatus(pr), comments: pr.comments.length,
-      approved: pr.latestReviews.some((review) => review.state === "APPROVED"),
-    }),
-  },
-};
-
-async function fetchItems(repo) {
-  const forge = FORGES[repo.forge];
-  let result;
-  try {
-    result = await runTool(forge.tool, forge.args(repo));
-  } catch {
-    return { items: [], error: `${forge.tool} не встановлено` };
-  }
-  if (result.code !== 0) {
-    const stderr = result.stderr.trim();
-    if (/401|unauthorized|auth login/i.test(stderr)) return { items: [], error: "не авторизовано" };
-    return { error: stderr || `${forge.tool} exited with ${result.code}` };
-  }
-  try {
-    const items = JSON.parse(result.stdout).map((item) => forge.item(item, repo));
-    items.sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated));
-    if (repo.forge === "gitlab") await addGitlabDetails(items, repo);
-    return { items, error: null };
-  } catch (error) {
-    return { error: `Unexpected ${forge.tool} output: ${error}` };
-  }
-}
 
 async function fetchBranch(repo, place) {
   const head = await execTool("git", ["rev-parse", "--abbrev-ref", "HEAD"], place);
@@ -207,17 +103,24 @@ export default class MyPrs extends View {
     this.branchRequest = 0;
     this.fold = new Set();
     this.branchCache = new Map();
-    this.mineCache = new Map();
     if (checking()) return;
     this.last = Date.now();
     cx.timer.every(TICK, (cx) => {
       const now = Date.now();
-      if (!due(now, this.last, readSetting(shared(KEY), MOD, REFRESH))) return;
-      this.last = now;
+      if (!due(now, this.last, readSetting(shared(KEY), CACHE_REFRESH.store, CACHE_REFRESH))) return;
       if (this.tab === "branch") this.refreshBranch(cx);
-      else this.refresh(cx);
+      else {
+        const repo = shared("nr.repo");
+        if (!repo || this.loading || cachedList(shared(MRS), repo, now, this.refreshMs())) return;
+        this.refresh(cx);
+      }
+      this.last = now;
       cx.notify();
     });
+  }
+
+  refreshMs() {
+    return readSetting(shared(KEY), CACHE_REFRESH.store, CACHE_REFRESH) * 1000;
   }
 
   refreshBranch(cx) {
@@ -318,20 +221,13 @@ export default class MyPrs extends View {
     const ref = forge === "github" ? `#${d.pr.number}` : `!${iid}`;
     cx.spawn(async (cx) => {
       try {
-        const r = forge === "github"
-          ? await runTool("gh", ["api", ...hostArgs, "-X", "PUT", `repos/${repoPath}/pulls/${d.pr.number}/merge`,
-            "-f", `merge_method=${this.githubMethod(d)}`])
-          : await runTool("glab", ["api", ...hostArgs, "-X", "PUT", `${project}/merge_requests/${iid}/merge`,
-            "-f", `squash=${d.pr.merge.squash}`, "-f", `should_remove_source_branch=${d.pr.merge.removeBranch}`]);
-        if (r.code !== 0) throw new Error(r.stderr.trim() || `${forge === "github" ? "gh" : "glab"} exited with ${r.code}`);
+        const { branchError } = await mergeRequest({
+          forge, hostArgs, repoPath, project, number: forge === "github" ? d.pr.number : iid, head: d.pr.head,
+          method: forge === "github" ? this.githubMethod(d) : null,
+          squash: d.pr.merge.squash, removeBranch: d.pr.merge.removeBranch, deleteBranch: d.pr.merge.deleteBranch,
+        });
         notify({ title: `Merged ${ref}`, body: d.pr.title });
-        if (forge === "github" && d.pr.merge.deleteBranch) {
-          const del = await runTool("gh", ["api", ...hostArgs, "-X", "DELETE",
-            `repos/${repoPath}/git/refs/heads/${d.pr.head.split("/").map(encodeURIComponent).join("/")}`]);
-          if (del.code !== 0 && !/Reference does not exist/i.test(del.stderr)) {
-            notify({ title: `Could not delete ${d.pr.head}`, body: del.stderr.trim(), level: "error" });
-          }
-        }
+        if (branchError) notify({ title: `Could not delete ${d.pr.head}`, body: branchError, level: "error" });
       } catch (error) {
         notify({ title: `Could not merge ${ref}`, body: error.message ?? `${error}`, level: "error" });
       }
@@ -536,9 +432,13 @@ export default class MyPrs extends View {
     this.loading = true;
     cx.spawn(async (cx) => {
       const { items, error } = await fetchItems(repo);
-      if (items) this.mineCache.set(JSON.stringify(repo), items);
+      const at = Date.now();
+      if (items && !error) setShared(MRS, storeList(shared(MRS), repo, items, at));
       if (request !== this.request) return;
-      if (items) this.mrs = items;
+      if (items) {
+        this.mrs = items;
+        this.mrsAt = at;
+      }
       this.error = error;
       this.loading = false;
       cx.notify();
@@ -615,11 +515,18 @@ export default class MyPrs extends View {
     const t = theme();
     const repo = shared("nr.repo");
     const key = JSON.stringify(repo);
+    const cached = repo ? cachedList(shared(MRS), repo, Date.now(), 0) : null;
     if (key !== this.key) {
       this.key = key;
-      this.mrs = this.mineCache.get(key) ?? [];
+      ++this.request;
+      this.loading = false;
+      this.mrs = cached?.items ?? [];
+      this.mrsAt = cached?.at ?? null;
       this.error = null;
-      this.refresh(cx);
+      if (!repo || !cachedList(shared(MRS), repo, Date.now(), this.refreshMs())) this.refresh(cx);
+    } else if (cached && cached.at !== this.mrsAt) {
+      this.mrs = cached.items;
+      this.mrsAt = cached.at;
     }
     const branchKey = JSON.stringify([repo, focusedPlace()]);
     if (this.tab === "branch" && branchKey !== this.branchKey) {
@@ -653,6 +560,10 @@ export default class MyPrs extends View {
           .child(tabButton("branch", "Branch"))
           .child(tabButton("mine", `Mine ${this.mrs.length}`)))
         .child(div().flex_1())
+        .when(Boolean(repo) && hasBoard(), (e) => e.child(div().id("prs-board").size(22).flex().items_center().justify_center().rounded(5).cursor_pointer().text_color(t.dim)
+          .hover((s) => s.bg(t.hover).text_color(t.foreground))
+          .on_click(() => showBoard())
+          .child("▦")))
         .child(div().id("prs-refresh").size(22).flex().items_center().justify_center().rounded(5).cursor_pointer().text_color(t.dim)
           .hover((s) => s.bg(t.hover).text_color(t.foreground))
           .on_click((_e, cx) => { if (branchTab) this.refreshBranch(cx); else this.refresh(cx); cx.notify(); })

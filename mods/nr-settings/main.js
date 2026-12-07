@@ -3,7 +3,7 @@ import { h_flex, v_flex, InputState, Input } from "gpui-base";
 import { theme, props, closeOverlay, shared, setShared, appHome, run } from "herdr";
 import * as fs from "fs/promises";
 import { KEY, validate, readSetting } from "./settings.js";
-import { setValue, resetValue, resetMod, isChanged, declaredMods } from "./values.js";
+import { setValue, resetValue, resetMod, isChanged, declaredMods, storeOf } from "./values.js";
 import { chord, normKey, boundTo, rebind, stateKeys } from "./keys.js";
 
 async function readJson(path) {
@@ -38,13 +38,14 @@ export default class ModSettings extends View {
       this.keys = await this.readKeys();
       this.mods = declaredMods(names, infos);
       this.sel = this.mods[0]?.name ?? null;
-      for (const m of this.mods) for (const s of m.settings) if (s.kind === "number") this.makeInput(m.name, s);
+      for (const m of this.mods) for (const s of m.settings) if (s.kind === "number") this.makeInput(storeOf(m, s), s);
       cx.notify();
     });
   }
 
   makeInput(mod, s) {
     const id = `${mod}.${s.key}`;
+    if (this.inputs[id]) return;
     const state = InputState.new({ placeholder: String(s.default) });
     state.set_value(String(readSetting(shared(KEY), mod, s)));
     const input = { state, focused: false };
@@ -90,11 +91,11 @@ export default class ModSettings extends View {
   }
 
   resetAll(m, cx) {
-    this.save(resetMod(this.store(), m.name));
+    this.save(resetMod(this.store(), m.name, m.settings));
     for (const s of m.settings) {
-      delete this.errors[`${m.name}.${s.key}`];
-      if (s.kind === "number") this.inputs[`${m.name}.${s.key}`]?.state.set_value(String(s.default));
-      if (s.kind === "key" && this.changed(m.name, s)) this.setKey(m.name, s, s.default, cx);
+      delete this.errors[`${storeOf(m, s)}.${s.key}`];
+      if (s.kind === "number") this.inputs[`${storeOf(m, s)}.${s.key}`]?.state.set_value(String(s.default));
+      if (s.kind === "key" && this.changed(storeOf(m, s), s)) this.setKey(m.name, s, s.default, cx);
     }
     cx.notify();
   }
@@ -194,13 +195,13 @@ export default class ModSettings extends View {
   }
 
   numberControl(t, m, s) {
-    const id = `${m.name}.${s.key}`;
+    const id = `${storeOf(m, s)}.${s.key}`;
     const input = this.inputs[id];
     const step = (by, cx) => {
       const typed = input ? validate(specOf(s), input.state.value()) : { ok: false };
-      const from = typed.ok ? typed.value : readSetting(this.store(), m.name, specOf(s));
+      const from = typed.ok ? typed.value : readSetting(this.store(), storeOf(m, s), specOf(s));
       const next = Math.min(s.max, Math.max(s.min, from + by));
-      this.commit(m.name, s, next, cx);
+      this.commit(storeOf(m, s), s, next, cx);
     };
     return h_flex()
       .gap(4)
@@ -226,7 +227,7 @@ export default class ModSettings extends View {
   }
 
   choiceControl(t, m, s) {
-    const cur = readSetting(this.store(), m.name, specOf(s));
+    const cur = readSetting(this.store(), storeOf(m, s), specOf(s));
     return h_flex()
       .p(2)
       .gap(2)
@@ -237,7 +238,7 @@ export default class ModSettings extends View {
       .children(
         s.choices.map((c) =>
           div()
-            .id(`ns-choice-${m.name}.${s.key}.${c.value}`)
+            .id(`ns-choice-${storeOf(m, s)}.${s.key}.${c.value}`)
             .h(24)
             .px(10)
             .flex()
@@ -247,14 +248,14 @@ export default class ModSettings extends View {
             .cursor_pointer()
             .when(c.value === cur, (el) => el.bg(t.selected).text_color(t.foreground).font_medium())
             .when(c.value !== cur, (el) => el.text_color(t.muted).hover((st) => st.bg(t.hover)))
-            .on_click((_e, cx) => this.commit(m.name, s, c.value, cx))
+            .on_click((_e, cx) => this.commit(storeOf(m, s), s, c.value, cx))
             .child(c.label),
         ),
       );
   }
 
   keyControl(t, m, s) {
-    const id = `${m.name}.${s.key}`;
+    const id = `${storeOf(m, s)}.${s.key}`;
     const now = boundTo(this.keys, s.section, s.binds);
     const waiting = this.capturing?.mod === m.name && this.capturing?.s.key === s.key;
     const chip = (text, muted) => div().h(24).px(8).flex().items_center().rounded(6).border_1().border_color(t.input).bg(t.background)
@@ -282,8 +283,8 @@ export default class ModSettings extends View {
   }
 
   row(t, m, s) {
-    const id = `${m.name}.${s.key}`;
-    const changed = this.changed(m.name, s);
+    const id = `${storeOf(m, s)}.${s.key}`;
+    const changed = this.changed(storeOf(m, s), s);
     const control = s.kind === "number" ? this.numberControl(t, m, s)
       : s.kind === "choice" ? this.choiceControl(t, m, s)
         : s.kind === "key" ? this.keyControl(t, m, s)
@@ -332,7 +333,7 @@ export default class ModSettings extends View {
                     .text_color(t.muted)
                     .cursor_pointer()
                     .hover((st) => st.bg(t.hover).text_color(t.foreground))
-                    .on_click((_e, cx) => this.reset(m.name, s, cx))
+                    .on_click((_e, cx) => this.reset(storeOf(m, s), s, cx))
                     .child("Reset"),
                 ),
               ),
@@ -345,7 +346,7 @@ export default class ModSettings extends View {
     const t = theme();
     const mods = this.mods ?? [];
     const m = mods.find((x) => x.name === this.sel);
-    const anyChanged = m ? m.settings.some((s) => this.changed(m.name, s)) : false;
+    const anyChanged = m ? m.settings.some((s) => this.changed(storeOf(m, s), s)) : false;
     const header = h_flex()
       .flex_none()
       .items_center()
@@ -402,7 +403,7 @@ export default class ModSettings extends View {
                         .when(x.name !== this.sel, (el) => el.text_color(t.muted).hover((st) => st.bg(t.hover)))
                         .on_click((_e, cx) => { this.sel = x.name; cx.notify(); })
                         .child(div().flex_1().truncate().child(x.title))
-                        .when(x.settings.some((s) => this.changed(x.name, s)), (el) => el.child(div().size(6).rounded(3).bg(t.accent))),
+                        .when(x.settings.some((s) => this.changed(storeOf(x, s), s)), (el) => el.child(div().size(6).rounded(3).bg(t.accent))),
                     ),
                   ),
               )

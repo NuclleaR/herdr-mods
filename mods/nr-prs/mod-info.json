@@ -8,7 +8,13 @@
     "link-rules.js",
     "worktree.js",
     "settings.js",
-    "poll.js"
+    "poll.js",
+    "mr-cache.js",
+    "main-stack.js",
+    "mr-list.js",
+    "ci-state.js",
+    "merge-methods.js",
+    "merge.js"
   ],
   "programs": [
     "glab|gh"
@@ -26,6 +32,6 @@
     "when": "repo"
   },
   "settings": [
-    { "key": "refresh", "label": "Refresh (0 = off)", "description": "How often the panel asks glab or gh again: for your open MRs / PRs, or on the Branch tab for the branch's MR/PR.", "kind": "number", "unit": "s", "default": 120, "min": 0, "max": 3600 }
+    { "key": "refresh", "store": "nr-mrs", "label": "MR list refresh (0 = off)", "description": "How often the MR / PR list (PRs panel and board) and the PRs Branch tab ask glab or gh again. Shared by PRs and Board.", "kind": "number", "unit": "s", "default": 120, "min": 0, "max": 3600 }
   ]
 }

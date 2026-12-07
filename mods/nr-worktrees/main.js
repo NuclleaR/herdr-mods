@@ -2,11 +2,10 @@ import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { checking, exec, focused, home, notify, panes, props, run, shared, spaces, theme } from "herdr";
 import { execTool } from "./exec-tool.js";
-import {
-  countChanges, currentWorktree, defaultBase, deleteDecision, mergeState, parseWorktrees, strayCommits,
-} from "./git.js";
-import { fetchMergeRequests } from "./forge.js";
-import { openSpace, othersIn, places, spaceOf } from "./spaces.js";
+import { countChanges, currentWorktree, defaultBase, mergeState, parseWorktrees } from "./wt-git.js";
+import { fetchMergeRequests } from "./wt-forge.js";
+import { openSpace, places, spaceOf } from "./wt-spaces.js";
+import { confirmLines, gitAt, must, removeWorktree, worktreeSnapshot } from "./wt-remove.js";
 import { KEY, readSetting } from "./settings.js";
 import { TICK, due } from "./poll.js";
 import { MOD, REFRESH, FETCH_TIMEOUT } from "./settings-spec.js";
@@ -15,19 +14,6 @@ function focusedCwd() {
   const space = spaces().find((s) => s.active), f = focused();
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
   return pane?.cwd || f?.cwd || space?.folder || null;
-}
-
-function gitAt(cwd, on) {
-  return async (args) => {
-    const r = await execTool("git", args, { cwd, on });
-    return { ok: r.code === 0, out: r.stdout.trim(), err: r.stderr.trim() };
-  };
-}
-
-async function must(git, args) {
-  const r = await git(args);
-  if (!r.ok) throw new Error(r.err || `git ${args[0]} failed`);
-  return r.out;
 }
 
 const runTool = (tool, args) => execTool(tool, args);
@@ -125,18 +111,8 @@ export default class MyWorktrees extends View {
     });
   }
 
-  async snapshot(wt, repo) {
-    const at = gitAt(wt.path, repo.on);
-    const space = spaceOf(wt.path, this.worktrees, repo.on) ?? null;
-    return {
-      changes: wt.prunable ? 0 : await countChanges(at),
-      stray: wt.prunable || wt.branch ? 0 : await strayCommits(at),
-      head: wt.prunable ? wt.head : await must(at, ["rev-parse", "--verify", "HEAD"]),
-      space: space?.id ?? null,
-      spaceName: space?.name ?? null,
-      others: othersIn(wt.path, this.worktrees, repo.on, space?.id ?? null),
-      current: wt.main || currentWorktree(this.worktrees, focusedCwd()) === wt.path,
-    };
+  snapshot(wt, repo) {
+    return worktreeSnapshot(wt, this.worktrees, repo.on, focusedCwd());
   }
 
   async stateFor(wt, head, repo) {
@@ -174,24 +150,17 @@ export default class MyWorktrees extends View {
     cx.spawn(async (cx) => {
       try {
         const now = await this.snapshot(wt, repo);
-        const decision = deleteDecision(confirm, now);
+        const { decision, kept } = await removeWorktree(wt, confirm, now, repo);
         if (decision === "refuse") {
           this.confirm = null;
           this.actionError = `${wt.branch ?? wt.path} is the current worktree and cannot be deleted`;
         } else if (decision === "ask") {
           this.confirm = { path: wt.path, ...now, state: await this.stateFor(wt, now.head, repo), changed: true };
         } else {
-          const git = gitAt(repo.common, repo.on);
-          if (wt.prunable) await must(git, ["worktree", "prune"]);
-          else await must(git, ["worktree", "remove", ...(decision === "force" ? ["--force"] : []), wt.path]);
-          if (now.space) run("space.close", { id: now.space, confirmed: true });
           this.confirm = null;
-          if (wt.branch && confirm.state?.merged) {
-            await must(git, ["branch", "-D", wt.branch]);
-          } else if (wt.branch) {
-            const reason = confirm.state?.reason ?? "its merge state was not known yet";
-            this.note = `Kept ${wt.branch}: ${reason}`;
-            notify({ title: `Kept ${wt.branch}`, body: reason, level: "info" });
+          if (kept) {
+            this.note = `Kept ${wt.branch}: ${kept}`;
+            notify({ title: `Kept ${wt.branch}`, body: kept, level: "info" });
           }
         }
       } catch (error) {
@@ -209,16 +178,7 @@ export default class MyWorktrees extends View {
   }
 
   confirmLines(wt, confirm) {
-    const lines = [];
-    if (confirm.space) lines.push(`closes space "${confirm.spaceName}"`);
-    if (confirm.others) lines.push(`${plural(confirm.others, "other terminal is", "other terminals are")} in it and will be left in a deleted folder`);
-    if (confirm.changes) lines.push(`${plural(confirm.changes, "uncommitted change", "uncommitted changes")} will be lost`);
-    if (confirm.stray) lines.push(`${plural(confirm.stray, "commit", "commits")} on no branch will be lost`);
-    if (wt.prunable) lines.push("the folder is already gone");
-    if (!wt.branch) lines.push("detached, there is no branch to delete");
-    else if (confirm.state?.merged) lines.push("branch is merged and will be deleted");
-    else lines.push(`branch is kept: ${confirm.state?.reason ?? "its merge state is not known yet"}`);
-    return lines;
+    return confirmLines(wt, confirm);
   }
 
   button(id, label, t, danger) {

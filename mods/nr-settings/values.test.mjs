@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setValue, resetValue, resetMod, isChanged, declaredMods, checkDeclaration } from "./values.js";
+import { setValue, resetValue, resetMod, isChanged, declaredMods, checkDeclaration, storeOf } from "./values.js";
 
 const open = { key: "refresh_open", kind: "number", default: 3, min: 1, max: 60 };
 const hidden = { key: "refresh_hidden", kind: "number", default: 0, min: 0, max: 600 };
@@ -33,6 +33,21 @@ test("resetValue and resetMod", () => {
   assert.deepEqual(resetMod(undefined, "nr-tasks"), {});
 });
 
+test("storeOf: a setting may live under a shared store key", () => {
+  const shared = { key: "refresh", store: "nr-mrs", kind: "number", default: 120, min: 0, max: 3600 };
+  assert.equal(storeOf({ name: "nr-prs" }, open), "nr-prs");
+  assert.equal(storeOf({ name: "nr-prs" }, shared), "nr-mrs");
+  const s = setValue({ "nr-prs": { other: 1 } }, storeOf({ name: "nr-prs" }, shared), shared, 60);
+  assert.deepEqual(s, { "nr-prs": { other: 1 }, "nr-mrs": { refresh: 60 } });
+  assert.equal(isChanged(s, storeOf({ name: "nr-board" }, shared), shared), true);
+});
+
+test("resetMod also resets the mod's shared settings", () => {
+  const shared = { key: "refresh", store: "nr-mrs", kind: "number", default: 120, min: 0, max: 3600 };
+  const s = { "nr-prs": { a: 1 }, "nr-mrs": { refresh: 60, other: 2 }, "nr-x": { b: 1 } };
+  assert.deepEqual(resetMod(s, "nr-prs", [open, shared]), { "nr-mrs": { other: 2 }, "nr-x": { b: 1 } });
+});
+
 test("declaredMods", () => {
   const infos = {
     "nr-a": { order: 30, settings: [open] },
@@ -62,6 +77,10 @@ test("checkDeclaration", () => {
   const actionDecl = { ...action, label: "Link rules", description: "Rules.", button: "Edit link rules", action: { command: "mod.open", args: { name: "nr-links" } } };
   assert.deepEqual(checkDeclaration("nr-x", { settings: [actionDecl] }, [action]), []);
   assert.equal(checkDeclaration("nr-x", { settings: [{ ...actionDecl, button: undefined }] }, [action]).length, 1);
+  const stored = { ...open, store: "nr-shared" };
+  assert.deepEqual(checkDeclaration("nr-x", { settings: [{ ...decl, store: "nr-shared" }] }, [stored]), []);
+  assert.equal(checkDeclaration("nr-x", { settings: [decl] }, [stored]).length, 1);
+  assert.equal(checkDeclaration("nr-x", { settings: [{ ...decl, store: "nr-shared" }] }, [{ ...stored, default: 5 }]).length, 1);
 });
 
 test("checkDeclaration: a hotkey matches the mod's keys, needs no spec", () => {

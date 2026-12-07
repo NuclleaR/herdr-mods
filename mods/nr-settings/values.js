@@ -22,8 +22,12 @@ export function resetValue(store, mod, key) {
   return withMod(store, mod, entry);
 }
 
-export function resetMod(store, mod) {
-  return withMod(store, mod, {});
+export const storeOf = (m, s) => s.store ?? m.name;
+
+export function resetMod(store, mod, settings = []) {
+  let next = withMod(store, mod, {});
+  for (const s of settings) if (s.store) next = resetValue(next, s.store, s.key);
+  return next;
 }
 
 export function isChanged(store, mod, spec) {
@@ -71,8 +75,8 @@ export function checkDeclaration(name, info, spec) {
       continue;
     }
     const code = spec.find((c) => c.key === s.key);
-    const mine = { key: s.key, kind: s.kind, default: s.default, min: s.min, max: s.max, choices: s.choices?.map((c) => c.value) };
-    const theirs = code && { key: code.key, kind: code.kind, default: code.default, min: code.min, max: code.max, choices: code.choices };
+    const mine = { key: s.key, store: s.store, kind: s.kind, default: s.default, min: s.min, max: s.max, choices: s.choices?.map((c) => c.value) };
+    const theirs = code && { key: code.key, store: code.store, kind: code.kind, default: code.default, min: code.min, max: code.max, choices: code.choices };
     if (!code || !same(mine, theirs)) errors.push(`${at(s)}: differs from settings-spec.js`);
   }
   for (const c of spec) if (!list.some((s) => s.key === c.key)) errors.push(`${name}.${c.key}: missing from mod-info.json`);

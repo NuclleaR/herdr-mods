@@ -5,7 +5,11 @@
   "lib": [
     "exec-tool.js",
     "settings.js",
-    "poll.js"
+    "poll.js",
+    "wt-git.js",
+    "wt-forge.js",
+    "wt-spaces.js",
+    "wt-remove.js"
   ],
   "programs": [
     "git"
