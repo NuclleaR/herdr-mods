@@ -78,6 +78,9 @@ into a team chat.
   the path relative to the terminal's folder when it is under it. Written to
   the clipboard, the terminal focused, `terminal.paste`. hc has no "type
   without Enter", so the clipboard keeps the snippet (handy for the team chat).
+- `ref` (from Search's Branches, 2026-12-09): `file` is relative to `cwd`,
+  the text comes from `git show <ref>:<file>`, the header names the branch,
+  no Edit.
 - Pure helpers (lines from offsets, matches, the snippet, trailing
   punctuation) in `text.js` with no Herdr import, tested with `node --test`.
 

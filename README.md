@@ -46,6 +46,7 @@ to Herdr's usual opener.
 | `tasks` | Side panel with the task list of the agent in the focused terminal (`doc/<task>/TODO*.md` or SpecKit's `specs/<feature>/tasks.md`), grouped by heading with progress; see below | `jq` and `hc` where the agents run, for Set up |
 | `timeline` | Side panel with your prompts in the Claude Code session of the focused terminal, newest first (number, time, `working`/`done`); a click opens the prompt's card with the whole prompt and the agent's reply as selectable Markdown, Esc closes it. Finds the session by itself, no hook; reads only what the transcript gained | `jq` and `hc` where the agent runs |
 | `quick-open` | Alt+F: VS Code-style Go to file popup with a preview; Enter shows the file read-only in `preview`'s viewer (your text editor when `preview` is not installed), the Edit button over the preview opens your text editor, Ctrl+Enter VS Code | `rg` |
+| `search` | Ctrl+Shift+F (in place of Herdr's find in the terminal, given back on `hm rm`): find a text in every file of the focused repo (else the pane's folder) in a Search tab, one per space; matches by file on the left, the file at the match on the right. `Aa` case, `.*` regex, `ab` whole word, **Branches** searches every local and `origin/*` branch (only what the last `git fetch` brought) and lists the branches holding each line. Skips what `.gitignore` lists, hidden folders and nested folders with their own `.git` (worktrees, other repos). ↑↓ move, Alt+←/→ fold a file, Enter or a double click opens the file in `preview`'s viewer at the line. Pressing the key from another repo or machine moves the tab there, keeping the query | `rg`, `git` |
 | `branches` | Alt+S or "Switch branch" in the command palette: fuzzy-find a local or origin branch; Enter goes to the space of its worktree, or makes a new worktree and space | `git` |
 | `files-edit` | Files panel: a click on a file opens it in `preview`'s viewer tab (the panel's own preview when `preview` is not installed); an Edit button in that preview opens the file in your text editor | |
 | `changes` | Herdr's Changes panel plus, on hover, stage `+`, unstage `−` and discard `↺` (confirmed in the row); `?` marks untracked files; Commit takes what is staged and every tracked change, never untracked files; an Edit button over the diff opens the file in your text editor in a new tab | `git` |
@@ -90,6 +91,8 @@ its own defaults, and a broken value counts as the default.
 | Docker | Action timeout | 120 s | 10–600 |
 | Quick open | Hotkey | Alt+F | any key with Ctrl, Alt or Cmd, F1–F24, or none |
 | Quick open | Files listed | 200 | 50–2000 |
+| Search | Hotkey | Ctrl+Shift+F | as above |
+| Search | Matches listed | 400 | 50–5000 |
 | Branches | Hotkey | Alt+S | as above |
 | Branches | Branches listed | 200 | 50–2000 |
 | Links | Link rules | button: Edit link rules | |
@@ -216,7 +219,10 @@ the mod's `settings-spec.js` holds the same values for its code, and
 `just test` checks that both agree), `auto` (comes with every mod, not listed),
 `was` (the old `my-` name, whose key binding it
 takes over), `lib`, `programs` (`a|b` for either), `keys` (merged into
-`keys.json`; a key already used for something else is left alone), `panel`
+`keys.json`; a key already used for something else is left alone), `takes`
+(Herdr bindings the mod replaces, taken only while one of the mod's keys is
+that key; `hm rm` or moving the hotkey gives each back unless the key was bound
+to something else meanwhile), `panel`
 (`id`, `label`, `github_label`, `icon`, `when`: `repo`/`git`/`just`/null),
 `button` (`id`, `label` or icon only, `icon`, `tooltip` for an icon-only one,
 `switch`), `link_handler`,

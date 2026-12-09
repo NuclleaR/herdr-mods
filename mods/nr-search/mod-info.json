@@ -1,0 +1,26 @@
+{
+  "description": "Ctrl+Shift+F: find a text in every file of the project, or in every branch, in a Search tab with a preview; Enter shows the file read-only (preview's viewer)",
+  "title": "Search",
+  "lib": [
+    "exec-tool.js",
+    "settings.js"
+  ],
+  "programs": [
+    "rg",
+    "git"
+  ],
+  "keys": {
+    "global": {
+      "ctrl-shift-f": "mod.open:nr-search"
+    }
+  },
+  "takes": {
+    "terminal": {
+      "ctrl-shift-f": "terminal.search"
+    }
+  },
+  "settings": [
+    { "key": "hotkey", "label": "Hotkey", "description": "Opens the Search tab. Saved in Herdr's keys.json; Ctrl+Shift+F takes over Herdr's find in the terminal.", "kind": "key", "section": "global", "default": "ctrl-shift-f", "binds": "mod.open:nr-search" },
+    { "key": "matches", "label": "Matches listed", "description": "Most matching lines a search lists; past it the search stops and asks to refine the query.", "kind": "number", "default": 400, "min": 50, "max": 5000 }
+  ]
+}

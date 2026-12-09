@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chord, normKey, boundTo, rebind, stateKeys } from "./keys.js";
+import { chord, normKey, boundTo, rebind, stateKeys, giveBack } from "./keys.js";
 
 const ev = (key, m = {}) => ({ key, modifiers: { shift: false, control: false, alt: false, platform: false, function: false, ...m } });
 
@@ -53,6 +53,32 @@ test("rebind: a key used by something else is an error, in any section or spelli
   assert.deepEqual(rebind(keys, "global", "mod.open:nr-quick-open", "ctrl-shift-c"), { ok: false, error: "ctrl-shift-c is used by terminal.copy (terminal)" });
   assert.deepEqual(rebind(keys, "global", "mod.open:nr-quick-open", "alt-1"), { ok: false, error: "alt-1 is used by space.select" });
   assert.equal(rebind(keys, "global", "mod.open:nr-quick-open", "alt-f").ok, true);
+});
+
+const takenState = { taken: { "nr-search": { terminal: { "ctrl-shift-f": "terminal.search" } } } };
+const searchKeys = { global: { "ctrl-shift-f": "mod.open:nr-search" }, terminal: {} };
+
+test("giveBack: moving the hotkey restores the taken key", () => {
+  const r = giveBack(searchKeys, takenState, "nr-search", "alt-g");
+  assert.equal(r.keys.terminal["ctrl-shift-f"], "terminal.search");
+  assert.equal("nr-search" in r.state.taken, false);
+});
+
+test("giveBack: a key rebound by hand is left alone", () => {
+  const r = giveBack({ ...searchKeys, terminal: { "ctrl-shift-f": "send:x" } }, takenState, "nr-search", "alt-g");
+  assert.equal(r.keys.terminal["ctrl-shift-f"], "send:x");
+  assert.equal("nr-search" in r.state.taken, false);
+});
+
+test("giveBack: same key again changes nothing", () => {
+  const r = giveBack(searchKeys, takenState, "nr-search", "shift-ctrl-f");
+  assert.equal(r.keys, searchKeys);
+  assert.equal(r.state, takenState);
+});
+
+test("giveBack: null (Remove) restores", () => {
+  assert.equal(giveBack(searchKeys, takenState, "nr-search", null).keys.terminal["ctrl-shift-f"], "terminal.search");
+  assert.deepEqual(giveBack(searchKeys, {}, "nr-search", null), { keys: searchKeys, state: {} });
 });
 
 test("stateKeys: what hm unbinds on rm", () => {

@@ -184,6 +184,15 @@ bind_keys() {
         fi
         state_set --arg n "$name" --arg s "$section" --arg k "$key" --arg a "$action" '.keys[$n][$s][$k] = $a'
     done < <(jq -r '.keys // {} | to_entries[] | .key as $s | .value | to_entries[] | [$s, .key, .value] | @tsv' <<< "$wanted")
+    while IFS=$'\t' read -r section key action; do
+        current="$(jq -r --arg s "$section" --arg k "$key" '.[$s][$k] // empty' "$KEYS")"
+        [[ $current == "$action" ]] || continue
+        state_q -e --arg n "$name" --arg k "$key" '[.keys[$n] // {} | .[] | keys[]] | index($k)' >/dev/null || continue
+        jq --arg s "$section" --arg k "$key" 'del(.[$s][$k])' "$KEYS" > "$KEYS.new"
+        mv "$KEYS.new" "$KEYS"
+        state_set --arg n "$name" --arg s "$section" --arg k "$key" --arg a "$action" '.taken[$n][$s][$k] = $a'
+        ok "$key: $action given to $name"
+    done < <(jq -r '.takes // {} | to_entries[] | .key as $s | .value | to_entries[] | [$s, .key, .value] | @tsv' <<< "$info")
 }
 
 unbind_keys() {
@@ -196,6 +205,14 @@ unbind_keys() {
         fi
     done < <(state_q -r --arg n "$name" '.keys[$n] // {} | to_entries[] | .key as $s | .value | to_entries[] | [$s, .key, .value] | @tsv')
     state_set --arg n "$name" 'del(.keys[$n])'
+    while IFS=$'\t' read -r section key action; do
+        if [[ -f $KEYS && -z "$(jq -r --arg s "$section" --arg k "$key" '.[$s][$k] // empty' "$KEYS")" ]]; then
+            jq --arg s "$section" --arg k "$key" --arg a "$action" '.[$s][$k] = $a' "$KEYS" > "$KEYS.new"
+            mv "$KEYS.new" "$KEYS"
+            ok "$key → $action in keys.json"
+        fi
+    done < <(state_q -r --arg n "$name" '.taken[$n] // {} | to_entries[] | .key as $s | .value | to_entries[] | [$s, .key, .value] | @tsv')
+    state_set --arg n "$name" 'del(.taken[$n])'
 }
 
 install_mod() {

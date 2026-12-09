@@ -43,6 +43,22 @@ export function rebind(keys, section, action, key) {
   return { ok: true, keys: { ...all, [section]: binds } };
 }
 
+export function giveBack(keys, state, mod, key) {
+  const s = obj(state);
+  const taken = obj(obj(s.taken)[mod]);
+  const entries = Object.entries(taken).flatMap(([sec, binds]) => Object.entries(obj(binds)).map(([k, a]) => [sec, k, a]));
+  if (!entries.length) return { keys, state };
+  if (key !== null && entries.some(([, k]) => normKey(k) === normKey(key))) return { keys, state };
+  const all = { ...obj(keys) };
+  for (const [sec, k, a] of entries) {
+    const binds = obj(all[sec]);
+    if (Object.keys(binds).some((b) => normKey(b) === normKey(k))) continue;
+    all[sec] = { ...binds, [k]: a };
+  }
+  const { [mod]: _gone, ...rest } = obj(s.taken);
+  return { keys: all, state: { ...s, taken: rest } };
+}
+
 export function stateKeys(state, mod, section, action, key) {
   const s = obj(state);
   const mine = { ...obj(obj(s.keys)[mod]), [section]: key === null ? {} : { [normKey(key)]: action } };

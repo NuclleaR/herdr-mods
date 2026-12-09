@@ -2,6 +2,7 @@ import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, TextView, InputState, Input } from "gpui-base";
 import { props, readTextFile, theme, settings, terminals, panes, focused, run, notify, checking } from "herdr";
 import { openInEditor } from "./editor.js";
+import { execTool } from "./exec-tool.js";
 import {
   candidates, absolute, relative, extension, isMarkdown, lineOf, lineRange, matches, nextMatch, snippet,
 } from "./text.js";
@@ -48,11 +49,11 @@ export default class Viewer extends View {
   }
 
   async load(cx) {
-    const { file, on, cwd, line } = this.p;
-    const tries = on ? candidates(absolute(file, cwd)) : [file];
+    const { file, on, cwd, line, ref } = this.p;
+    const tries = ref ? [file] : on ? candidates(absolute(file, cwd)) : [file];
     for (const path of tries) {
       let text = null;
-      try { text = await readTextFile(path, { on }); } catch { text = null; }
+      try { text = ref ? await this.fromRef(ref, path) : await readTextFile(path, { on }); } catch { text = null; }
       if (text === null) continue;
       this.path = path;
       if (text.includes("\0")) { this.note = `${path} is not a text file`; return; }
@@ -61,10 +62,15 @@ export default class Viewer extends View {
       this.note = null;
       break;
     }
-    if (this.text === null) { this.note = null; this.missing = { path: tries[tries.length - 1], on }; return; }
+    if (this.text === null) { this.note = null; this.missing = { path: ref ? `${ref}:${file}` : tries[tries.length - 1], on }; return; }
     this.doc = isMarkdown(this.path) && !line;
     const at = (r) => ({ start: r.start, end: r.start });
     if (!this.doc) this.showCode(line ? at(lineRange(this.text, line)) : null, cx);
+  }
+
+  async fromRef(ref, file) {
+    const r = await execTool("git", ["show", `${ref}:${file}`], { cwd: this.p.cwd, on: this.p.on });
+    return r.code === 0 ? r.stdout : null;
   }
 
   makeCode() {
@@ -195,7 +201,7 @@ export default class Viewer extends View {
       .child(h_flex().h(36).flex_none().px(10).gap(6).items_center().border_b(1).border_color(t.border).bg(t.chrome)
         .child(div().flex_none().font_medium().child(name.split("/").pop()))
         .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim)
-          .child([this.p.on, this.cut ? "cut at 400 000 characters" : null].filter(Boolean).join(" · ")))
+          .child([this.p.ref, this.p.on, this.cut ? "cut at 400 000 characters" : null].filter(Boolean).join(" · ")))
         .when(this.text !== null, (e) => e
           .child(h_flex().w(200).h(24).flex_none().px(8).gap(6).items_center().rounded(6).border_1().border_color(t.border).bg(t.background)
             .child(Input.new(this.find).flex_1().text_size(12))
@@ -205,7 +211,7 @@ export default class Viewer extends View {
             .child(this.button("viewer-code", "Code", (cx) => this.showCode(null, cx), t, !this.doc))))
           .child(this.button("viewer-copy", this.copied ? "Copied" : "Copy", (cx) => this.copy(cx), t))
           .when(alive, (e) => e.child(this.button("viewer-agent", "→ Agent", (cx) => this.toAgent(cx), t)))
-          .child(this.button("viewer-edit", "Edit", () => this.edit(), t))))
+          .when(!this.p.ref, (e) => e.child(this.button("viewer-edit", "Edit", () => this.edit(), t)))))
       .child(this.body(t));
   }
 }

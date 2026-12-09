@@ -4,7 +4,7 @@ import { theme, props, closeOverlay, shared, setShared, appHome, run } from "her
 import * as fs from "fs/promises";
 import { KEY, validate, readSetting } from "./settings.js";
 import { setValue, resetValue, resetMod, isChanged, declaredMods, storeOf } from "./values.js";
-import { chord, normKey, boundTo, rebind, stateKeys } from "./keys.js";
+import { chord, normKey, boundTo, rebind, stateKeys, giveBack } from "./keys.js";
 
 async function readJson(path) {
   try {
@@ -130,10 +130,11 @@ export default class ModSettings extends View {
         if (!r.ok) error = r.error;
         else {
           const home = appHome();
-          await fs.writeFile(`${home}/keys.json`, JSON.stringify(r.keys, null, 2) + "\n");
           const state = await readJson(`${home}/nr-mods.json`);
-          if (state) await fs.writeFile(`${home}/nr-mods.json`, JSON.stringify(stateKeys(state, mod, s.section, s.binds, key), null, 2) + "\n");
-          this.keys = r.keys;
+          const back = state ? giveBack(r.keys, state, mod, key) : { keys: r.keys, state };
+          await fs.writeFile(`${home}/keys.json`, JSON.stringify(back.keys, null, 2) + "\n");
+          if (state) await fs.writeFile(`${home}/nr-mods.json`, JSON.stringify(stateKeys(back.state, mod, s.section, s.binds, key), null, 2) + "\n");
+          this.keys = back.keys;
         }
       } catch (e) {
         error = `${e?.message ?? e}`;
