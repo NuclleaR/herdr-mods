@@ -84,8 +84,8 @@ Context breakdown:
   the last main-chain assistant record's `usage` (`input_tokens +
   cache_read_input_tokens + cache_creation_input_tokens`). Memory files are
   estimated from the size of the CLAUDE.md, rules and MEMORY.md files the
-  session loads; Skills, MCP tools and agents from `claude plugin details`
-  ("projected token cost") and the skill descriptions on disk; System prompt,
+  session loads; Skills and agents from their front matter on disk, plugins'
+  read from their install folders (bytes / 4); System prompt,
   System tools, deferred System tools and Autocompact buffer are fixed numbers
   taken from one `/context` run (desktop screenshot 2026-12-07: 8.9K, 26.8K,
   25.9K, 33K of 1M) and kept in one place in the code, since they change with

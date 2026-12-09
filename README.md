@@ -45,7 +45,7 @@ to Herdr's usual opener.
 | `preview` | Ctrl+click a file path in a terminal: it opens read-only in a new tab, Markdown as a document; find, copy, send the selection to the agent | |
 | `tasks` | Side panel with the task list of the agent in the focused terminal (`doc/<task>/TODO*.md` or SpecKit's `specs/<feature>/tasks.md`), grouped by heading with progress; see below | `jq` and `hc` where the agents run, for Set up |
 | `timeline` | Side panel with your prompts in the Claude Code session of the focused terminal, newest first (number, time, `working`/`done`); a click opens the prompt's card with the whole prompt and the agent's reply as selectable Markdown, Esc closes it. Finds the session by itself, no hook; reads only what the transcript gained | `jq` and `hc` where the agent runs |
-| `context` | Side panel for the Claude Code session in the focused terminal. **Context**: `32% used`, `318.5K / 1M`, a bar and one row per category (Messages, System tools, Memory files, Skills, …), with the memory files, agents and MCP servers listed. **Extensions**: Skills, Plugins and MCP tabs; a plugin's switch enables or disables it for every project (`claude plugin … --scope user`), ↑ updates it when its marketplace has another version, a skill's switch turns it off in this project (`skillOverrides` in `.claude/settings.local.json`, as `/skills` does); MCP servers are only listed. After a change ↻ Reload clears the session's prompt line and sends `/reload-plugins` and/or `/reload-skills`; see below | `jq`, `hc` and `claude` where the agent runs |
+| `context` | Side panel for the Claude Code session in the focused terminal. **Context**: `32% used`, `318.5K / 1M`, a bar and one row per category (Messages, System tools, Memory files, Skills, …), with the memory files, agents and MCP servers listed. **Limits**: the claude.ai 5-hour and weekly limits with the time to reset, when [claude-hud](https://github.com/NuclleaR/claude-hud) is the status line (it saves them in `~/.cache/claude-hud/limits.json`). **Extensions**: Skills, Plugins and MCP tabs; each plugin and skill shows its estimated always-on cost (`≈`), highest first; a plugin's switch enables or disables it for every project (`claude plugin … --scope user`), ↑ updates it when its marketplace has another version, your own or the project's skill has a switch that turns it off in this project (`skillOverrides` in `.claude/settings.local.json`, as `/skills` does); a plugin's skills go only with the plugin; MCP servers are only listed. After a change ↻ Reload clears the session's prompt line and sends `/reload-plugins` and/or `/reload-skills`; see below | `jq`, `hc` and `claude` where the agent runs |
 | `quick-open` | Alt+F: VS Code-style Go to file popup with a preview; Enter shows the file read-only in `preview`'s viewer (your text editor when `preview` is not installed), the Edit button over the preview opens your text editor, Ctrl+Enter VS Code | `rg` |
 | `search` | Ctrl+Shift+F (in place of Herdr's find in the terminal, given back on `hm rm`): find a text in every file of the focused repo (else the pane's folder) in a Search tab, one per space; matches by file on the left, the file at the match on the right. `Aa` case, `.*` regex, `ab` whole word, **Branches** searches every local and `origin/*` branch (only what the last `git fetch` brought) and lists the branches holding each line. Skips what `.gitignore` lists, hidden folders and nested folders with their own `.git` (worktrees, other repos). ↑↓ move, Alt+←/→ fold a file, Enter or a double click opens the file in `preview`'s viewer at the line. Pressing the key from another repo or machine moves the tab there, keeping the query | `rg`, `git` |
 | `branches` | Alt+S or "Switch branch" in the command palette: fuzzy-find a local or origin branch; Enter goes to the space of its worktree, or makes a new worktree and space | `git` |
@@ -116,12 +116,15 @@ open it, over the list they already show, even with both timers off.
 The total is exact: the token count of the session's last reply in its
 transcript. The split by category is an estimate, marked `≈`, because only
 Claude Code's own `/context` knows it and it writes it nowhere. Memory files
-and your own skills are counted from their size (bytes / 4); plugin skills and
-agents from `claude plugin details`; the system prompt, system tools and the
+and skills and agents, your own and plugins', are counted from their size
+(bytes / 4) on disk; the system prompt, system tools and the
 autocompact buffer are fixed numbers taken from one `/context` run; Messages
 is what is left. MCP tool sizes are unknown outside the session and show `—`.
-The window is 1M when the model id has `[1m]` or more than 200K is used, else
-200K; **Context window** in Mod settings fixes it.
+The window is the auto-compact window, as `/context` counts it: the session's own
+from claude-hud's `limits.json` when it has it, else 400K for a 1M
+model (`[1m]` or the 5 family on) on `auto`, the `autoCompactWindow` number from
+Claude Code's settings when one is set, else 200K; **Context window** in Mod
+settings fixes it.
 
 ## Which task the Tasks panel shows
 

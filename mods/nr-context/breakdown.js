@@ -2,11 +2,24 @@ export const FIXED = { systemPrompt: 8900, systemTools: 26800, systemToolsDeferr
 
 const SMALL = 200_000;
 const LARGE = 1_000_000;
+const AUTO_COMPACT = 400_000;
 
-export function windowOf(model, used, choice = "auto") {
+function tokensSetting(value) {
+  const m = /^\s*(\d+(?:\.\d+)?)\s*([kKmM]?)\s*$/.exec(String(value ?? ""));
+  if (!m) return null;
+  const n = Number(m[1]) * (m[2] === "" ? 1 : /k/i.test(m[2]) ? 1000 : 1_000_000);
+  return n >= 100_000 ? n : null;
+}
+
+export function windowOf(model, used, choice = "auto", autoCompact = null) {
   if (choice === "200k") return SMALL;
   if (choice === "1m") return LARGE;
-  return /\[1m\]/i.test(model ?? "") || used > SMALL ? LARGE : SMALL;
+  const family = /claude-[a-z]+-(\d+)/.exec(model ?? "");
+  const full = /\[1m\]/i.test(model ?? "") || (family && Number(family[1]) >= 5) || used > SMALL ? LARGE : SMALL;
+  const set = tokensSetting(autoCompact);
+  if (set !== null) return Math.min(set, full);
+  if (full === SMALL) return SMALL;
+  return used > AUTO_COMPACT ? LARGE : AUTO_COMPACT;
 }
 
 export function breakdown({ used, window, memory, skills, mcpTools, mcpInstructions, agents }) {

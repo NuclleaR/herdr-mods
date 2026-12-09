@@ -50,10 +50,30 @@ test("colours as the desktop app", () => {
 
 test("share is tokens / window", () => assert.equal(row(breakdown(base), "memory").share, 0.0219));
 
-test("windowOf: [1m] in the model or more used than 200K means 1M", () => {
-  assert.equal(windowOf("claude-opus-5-5[1m]", 1000), 1_000_000);
-  assert.equal(windowOf("claude-opus-5-5", 250_000), 1_000_000);
-  assert.equal(windowOf("claude-opus-5-5", 150_000), 200_000);
+test("windowOf: a 1M model (5 family on, or [1m]) on auto compacts at 400K", () => {
+  assert.equal(windowOf("claude-opus-5-5", 146_900), 400_000);
+  assert.equal(windowOf("claude-sonnet-4-6[1m]", 1000), 400_000);
+  assert.equal(windowOf("claude-opus-5-5", 1000, null, "auto"), 400_000);
+});
+
+test("windowOf: an older model is 200K, or 1M once more than 200K is used", () => {
+  assert.equal(windowOf("claude-sonnet-4-6", 150_000), 200_000);
+  assert.equal(windowOf("claude-sonnet-4-6", 250_000), 400_000);
+});
+
+test("windowOf: a session resumed past 400K counts against the full 1M", () => {
+  assert.equal(windowOf("claude-opus-5-5", 450_000), 1_000_000);
+});
+
+test("windowOf: autoCompactWindow as a number, capped at the model's window", () => {
+  assert.equal(windowOf("claude-opus-5-5", 1000, "auto", 600_000), 600_000);
+  assert.equal(windowOf("claude-opus-5-5", 1000, "auto", "250k"), 250_000);
+  assert.equal(windowOf("claude-opus-5-5", 1000, "auto", "1M"), 1_000_000);
+  assert.equal(windowOf("claude-sonnet-4-6", 1000, "auto", 600_000), 200_000);
+  assert.equal(windowOf("claude-opus-5-5", 1000, "auto", 50_000), 400_000);
+});
+
+test("windowOf: the Mod setting still overrides", () => {
   assert.equal(windowOf("claude-opus-5-5", 150_000, "1m"), 1_000_000);
   assert.equal(windowOf("claude-opus-5-5[1m]", 1000, "200k"), 200_000);
 });

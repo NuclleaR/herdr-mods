@@ -86,4 +86,15 @@ test("an empty cwd lists only global files and user skills", () => {
   assert.deepEqual(got.mcp, [{ scope: "user", name: "figma", on: true }]);
 });
 
+test("autoCompactWindow: the user's, else unset; the project's local file wins", () => {
+  const { home, project, claude, work } = setup();
+  assert.equal(disk(home, project).autoCompact, null);
+  put(join(claude, "settings.json"), JSON.stringify({ autoCompactWindow: "auto" }));
+  assert.equal(disk(home, work).autoCompact, "auto");
+  put(join(project, ".claude", "settings.json"), JSON.stringify({ autoCompactWindow: 600000 }));
+  assert.equal(disk(home, project).autoCompact, "600000");
+  put(join(project, ".claude", "settings.local.json"), JSON.stringify({ autoCompactWindow: "250k" }));
+  assert.equal(disk(home, project).autoCompact, "250k");
+});
+
 test("tokensOf rounds up bytes / 4", () => assert.equal(tokensOf(9), 3));

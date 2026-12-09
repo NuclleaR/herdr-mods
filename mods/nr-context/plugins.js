@@ -51,29 +51,41 @@ export function parseList(json) {
   });
 }
 
-function tokens(text) {
-  const m = /^~?([\d,.]+)(k?)$/.exec(text.trim());
-  if (!m) return 0;
-  const n = Number(m[1].replace(/,/g, ""));
-  return Math.round(m[2] ? n * 1000 : n);
+export const COMPONENTS = [
+  'dir=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins',
+  '[ -f "$dir/installed_plugins.json" ] || exit 0',
+  'export LC_ALL=C',
+  'fm() { awk \'NR == 1 && $0 == "---" { on = 1; next } on && $0 == "---" { exit } on { print }\' "$1"; }',
+  'one() {',
+  '  front=$(fm "$4")',
+  '  name=$(printf "%s\\n" "$front" | sed -n "s/^name:[[:space:]]*//p" | head -n 1 | tr -d "\\"\'")',
+  '  [ "$3" = command ] || [ -z "$name" ] && name=$5',
+  '  bytes=0; [ -n "$front" ] && bytes=$(printf "%s\\n" "$front" | wc -c | tr -d " ")',
+  '  printf "comp\\t%s\\t%s\\t%s\\t%s\\n" "$1" "$2" "$name" "$bytes"',
+  '}',
+  'jq -r \'.plugins // {} | to_entries[] | [.key, (.value[0].installPath // "")] | @tsv\' "$dir/installed_plugins.json" 2>/dev/null |',
+  'while IFS="$(printf "\\t")" read -r id path; do',
+  '  [ -n "$path" ] && [ -d "$path" ] || continue',
+  '  for f in "$path"/skills/*/SKILL.md; do [ -f "$f" ] && one "$id" skill skill "$f" "$(basename "$(dirname "$f")")"; done',
+  '  for f in "$path"/commands/*.md; do [ -f "$f" ] && one "$id" skill command "$f" "$(basename "$f" .md)"; done',
+  '  for f in "$path"/agents/*.md; do [ -f "$f" ] && one "$id" agent agent "$f" "$(basename "$f" .md)"; done',
+  'done',
+  'exit 0',
+].join("\n");
+
+export function costOf(details) {
+  if (!details) return null;
+  return [...details.skills, ...details.agents].reduce((n, name) => n + (details.perComponent[name] ?? 0), 0);
 }
 
-function names(line) {
-  return line.split(/\s{2,}/)[0].split(",").map((s) => s.trim()).filter(Boolean);
-}
-
-export function parseDetails(text) {
-  const out = { skills: [], agents: [], alwaysOn: 0, perComponent: {} };
-  let table = false;
-  for (const raw of text.split("\n")) {
-    const line = raw.trim();
-    let m;
-    if ((m = /^Skills \(\d+\)\s+(.*)$/.exec(line))) out.skills = names(m[1]);
-    else if ((m = /^Agents \(\d+\)\s+(.*)$/.exec(line))) out.agents = names(m[1]);
-    else if ((m = /^Always-on:\s+(~?[\d,.]+k?)\s+tok/.exec(line))) out.alwaysOn = tokens(m[1]);
-    else if (/^component\s+always-on/.test(line)) table = true;
-    else if (table && (m = /^(\S+)\s+(~?[\d,.]+k?)\s+~?[\d,.]+k?$/.exec(line))) out.perComponent[m[1]] = tokens(m[2]);
-    else if (table && !line) table = false;
+export function parseComponents(stdout) {
+  const out = {};
+  for (const line of stdout.split("\n")) {
+    const [kind, id, what, name, bytes] = line.split("\t");
+    if (kind !== "comp" || !id || !name) continue;
+    const d = (out[id] ??= { skills: [], agents: [], perComponent: {} });
+    (what === "agent" ? d.agents : d.skills).push(name);
+    d.perComponent[name] = Math.ceil((Number(bytes) || 0) / 4);
   }
   return out;
 }

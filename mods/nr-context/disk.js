@@ -31,6 +31,9 @@ export const DISK = [
   'skills user "$dir/skills"',
   '[ -n "$cwd" ] && skills project "$cwd/.claude/skills"',
   '[ -n "$cwd" ] && [ -f "$cwd/.claude/settings.local.json" ] && jq -r \'(.skillOverrides // {}) | to_entries[] | "override\\t\\(.key)\\t\\(.value)"\' "$cwd/.claude/settings.local.json" 2>/dev/null',
+  'for f in "$dir/settings.json" ${cwd:+"$cwd/.claude/settings.json" "$cwd/.claude/settings.local.json"}; do',
+  '  [ -f "$f" ] && jq -r \'.autoCompactWindow // empty | "compact\\t\\(.)"\' "$f" 2>/dev/null',
+  'done',
   'off=""',
   '[ -f "$HOME/.claude.json" ] && off=$(jq -c --arg p "$cwd" \'.projects[$p].disabledMcpServers // []\' "$HOME/.claude.json" 2>/dev/null)',
   '[ -n "$off" ] || off="[]"',
@@ -46,12 +49,13 @@ export function tokensOf(bytes) {
 }
 
 export function parseDisk(stdout) {
-  const out = { memory: [], skills: [], overrides: {}, mcp: [] };
+  const out = { memory: [], skills: [], overrides: {}, mcp: [], autoCompact: null };
   for (const line of stdout.split("\n")) {
     const [kind, ...f] = line.split("\t");
     if (kind === "memory" && f.length === 2) out.memory.push({ path: f[1], bytes: Number(f[0]) || 0 });
     else if (kind === "skill" && f.length === 4) out.skills.push({ scope: f[0], name: f[1], bytes: Number(f[2]) || 0, path: f[3] });
     else if (kind === "override" && f.length === 2) out.overrides[f[0]] = f[1];
+    else if (kind === "compact" && f.length === 1) out.autoCompact = f[0];
     else if (kind === "mcp" && f.length === 3) out.mcp.push({ scope: f[0], name: f[1], on: f[2] !== "off" });
   }
   return out;

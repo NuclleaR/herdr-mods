@@ -4,7 +4,8 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseList, parseDetails, LATEST, parseLatest } from "./plugins.js";
+import { parseList, COMPONENTS, parseComponents, costOf, LATEST, parseLatest } from "./plugins.js";
+import { tokensOf } from "./disk.js";
 
 const LIST = JSON.stringify([
   { id: "superpowers@claude-plugins-official", version: "7.0.2", scope: "user", enabled: true },
@@ -26,61 +27,46 @@ test("list: id split into name and marketplace; builtin marked", () => {
 test("list: mcp server names from mcpServers", () => assert.deepEqual(parseList(LIST)[2].mcp, ["figma"]));
 test("list: broken JSON gives []", () => assert.deepEqual(parseList("nope"), []));
 
-const SUPERPOWERS = `superpowers 7.0.2
-  Source: superpowers@claude-plugins-official
-
-Component inventory
-  Skills (15)  brainstorming, diagnosing-superpowers, dispatching-parallel-agents, executing-plans, finishing-a-development-branch, receiving-code-review, requesting-code-review, subagent-driven-development, systematic-debugging, test-driven-development, using-git-worktrees, using-superpowers, verification-before-completion, writing-plans, writing-skills
-  Agents (0)
-  Hooks (1)  SessionStart  (harness-only — no model context cost)
-  MCP servers (0)
-  LSP servers (0)
-
-Projected token cost
-  Always-on:   ~848 tok   added to every session
-
-Per-component (rounded)
-  component                       always-on  on-invoke
-  brainstorming                         ~70      ~5.4k
-  writing-skills                        ~40        ~6k
-`;
-
-const FIGMA = `figma 2.2.211
-Component inventory
-  Skills (2)  figma-use, figma-spec
-  Agents (1)  helper
-  MCP servers (1)  figma  (tool schemas resolved at runtime; not counted)
-
-Projected token cost
-  Always-on:   ~2,577 tok   added to every session
-
-Per-component (rounded)
-  component                 always-on  on-invoke
-  figma-use                      ~1.2k     ~12.7k
-`;
-
-test("details: skills names and count, always-on tokens", () => {
-  const d = parseDetails(SUPERPOWERS);
-  assert.equal(d.skills.length, 15);
-  assert.equal(d.skills[0], "brainstorming");
-  assert.equal(d.alwaysOn, 848);
-  assert.deepEqual(d.agents, []);
-  assert.deepEqual(d.perComponent, { brainstorming: 70, "writing-skills": 40 });
-});
-
-test("details: ~1.2k reads as 1200, ~2,577 as 2577; agents listed", () => {
-  const d = parseDetails(FIGMA);
-  assert.equal(d.alwaysOn, 2577);
-  assert.equal(d.perComponent["figma-use"], 1200);
-  assert.deepEqual(d.agents, ["helper"]);
-});
-
-test("details: empty text gives empty lists and 0", () => assert.deepEqual(parseDetails(""), { skills: [], agents: [], alwaysOn: 0, perComponent: {} }));
-
 function put(path, text) {
   mkdirSync(join(path, ".."), { recursive: true });
   writeFileSync(path, text);
 }
+
+test("COMPONENTS: skills, commands and agents of every installed plugin, from disk", () => {
+  const home = mkdtempSync(join(tmpdir(), "nr-context-components-"));
+  const p = join(home, ".claude", "plugins");
+  const gf = join(p, "cache", "m", "git-flow", "0.6.0");
+  const sp = join(p, "cache", "m", "sp", "1.0");
+  put(join(p, "installed_plugins.json"), JSON.stringify({ plugins: {
+    "git-flow@m": [{ installPath: gf }],
+    "sp@m": [{ installPath: sp }],
+    "gone@m": [{ installPath: join(p, "cache", "m", "gone") }],
+  } }));
+  put(join(gf, "skills", "smart-push", "SKILL.md"), "---\nname: smart-push\ndescription: stage and push\n---\nlong body");
+  put(join(gf, "skills", "gh-pr", "SKILL.md"), "---\ndescription: open a PR\n---\n");
+  put(join(gf, "commands", "main.md"), "---\ndescription: to main\n---\nbody");
+  put(join(sp, "agents", "reviewer.md"), "---\nname: code-reviewer\ndescription: reviews\n---\n");
+  const r = spawnSync("sh", ["-c", COMPONENTS], { encoding: "utf8", env: { PATH: process.env.PATH, HOME: home } });
+  assert.equal(r.status, 0, r.stderr);
+  const d = parseComponents(r.stdout);
+  assert.deepEqual(d["git-flow@m"].skills, ["gh-pr", "smart-push", "main"]);
+  assert.deepEqual(d["git-flow@m"].agents, []);
+  assert.equal(d["git-flow@m"].perComponent["smart-push"], tokensOf("name: smart-push\ndescription: stage and push\n".length));
+  assert.deepEqual(d["sp@m"], { skills: [], agents: ["code-reviewer"], perComponent: { "code-reviewer": tokensOf("name: code-reviewer\ndescription: reviews\n".length) } });
+  assert.equal(d["gone@m"], undefined);
+});
+
+test("costOf: a plugin's skills and agents summed; no details gives null", () => {
+  assert.equal(costOf({ skills: ["a", "b"], agents: ["c"], perComponent: { a: 10, b: 5, c: 7 } }), 22);
+  assert.equal(costOf(undefined), null);
+});
+
+test("COMPONENTS: no installed_plugins.json prints nothing", () => {
+  const home = mkdtempSync(join(tmpdir(), "nr-context-components-"));
+  const r = spawnSync("sh", ["-c", COMPONENTS], { encoding: "utf8", env: { PATH: process.env.PATH, HOME: home } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(parseComponents(r.stdout), {});
+});
 
 test("LATEST: an update shows by marketplace version, sha, or the plugin's own plugin.json", () => {
   const home = mkdtempSync(join(tmpdir(), "nr-context-latest-"));

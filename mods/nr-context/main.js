@@ -3,11 +3,12 @@ import { h_flex, v_flex } from "gpui-base";
 import { props, theme, focused, terminals, exec, checking, layout, window, shared } from "herdr";
 import { FIND, USAGE, parseFind, parseUsage } from "./session.js";
 import { DISK, parseDisk, tokensOf } from "./disk.js";
-import { LATEST, parseLatest, parseList, parseDetails } from "./plugins.js";
+import { LATEST, parseLatest, parseList, COMPONENTS, parseComponents, costOf } from "./plugins.js";
 import { breakdown, windowOf, short } from "./breakdown.js";
 import { SET_OVERRIDE, pluginArgs, reloadSteps } from "./actions.js";
 import { KEY, readSetting } from "./settings.js";
 import { execTool } from "./exec-tool.js";
+import { LIMITS, parseLimits, left, hudWindow } from "./limits.js";
 import { TICK, pollDue, panelShown } from "./poll.js";
 import { MOD, REFRESH_OPEN, REFRESH_HIDDEN, WINDOW } from "./settings-spec.js";
 
@@ -26,20 +27,19 @@ async function loadContext(address) {
   const session = found.code === 0 ? parseFind(found.stdout) : null;
   const d = await exec("sh", ["-c", DISK, "sh", session?.cwd ?? ""], { on });
   const disk = parseDisk(d.code === 0 ? d.stdout : "");
-  if (!session) return { address, on, session: null, usage: null, disk };
+  const l = await exec("sh", ["-c", LIMITS], { on });
+  const limits = l.code === 0 ? l.stdout : "";
+  if (!session) return { address, on, session: null, usage: null, disk, limits };
   const u = await exec("sh", ["-c", USAGE, "sh", session.path], { on });
-  return { address, on, session, usage: u.code === 0 ? parseUsage(u.stdout) : null, disk };
+  return { address, on, session, usage: u.code === 0 ? parseUsage(u.stdout) : null, disk, limits };
 }
 
 async function loadExtensions(on) {
   const list = await execTool("claude", ["plugin", "list", "--json"], { on, timeout: 60_000 });
   if (list.code !== 0) return { on, plugins: [], details: {}, latest: {}, error: errorOf(list, "claude plugin list") };
   const plugins = parseList(list.stdout);
-  const details = {};
-  await Promise.all(plugins.filter((p) => p.enabled && !p.builtin).map(async (p) => {
-    const r = await execTool("claude", ["plugin", "details", p.id], { on, timeout: 60_000 });
-    details[p.id] = parseDetails(r.code === 0 ? r.stdout : "");
-  }));
+  const c = await exec("sh", ["-c", COMPONENTS], { on });
+  const details = c.code === 0 ? parseComponents(c.stdout) : {};
   const l = await exec("sh", ["-c", LATEST], { on });
   return { on, plugins, details, latest: l.code === 0 ? parseLatest(l.stdout) : {} };
 }
@@ -204,10 +204,15 @@ export default class Context extends View {
     for (const p of this.ext?.plugins ?? []) {
       const d = this.ext.details[p.id];
       if (!p.enabled || !d) continue;
-      for (const s of d.skills) out.push({ key: `${p.name}:${s}`, name: `${p.name}:${s}`, source: p.id, tokens: d.perComponent[s] ?? null });
+      for (const s of d.skills) out.push({ key: `${p.name}:${s}`, name: `${p.name}:${s}`, source: p.id, tokens: d.perComponent[s] ?? null, plugin: true });
     }
-    for (const s of this.ctx?.disk?.skills ?? []) out.push({ key: s.name, name: s.name, source: s.scope, tokens: tokensOf(s.bytes) });
-    return out;
+    for (const s of this.ctx?.disk?.skills ?? []) out.push({ key: s.name, name: s.name, source: s.scope, tokens: tokensOf(s.bytes), plugin: false });
+    return out.sort((a, b) => (b.tokens ?? 0) - (a.tokens ?? 0));
+  }
+
+  plugins() {
+    const cost = (p) => costOf(this.ext.details[p.id]) ?? -1;
+    return [...(this.ext?.plugins ?? [])].sort((a, b) => cost(b) - cost(a));
   }
 
   agents() {
@@ -229,9 +234,11 @@ export default class Context extends View {
     const u = this.ctx?.usage;
     if (!u || u.missing) return null;
     const memory = (this.ctx.disk?.memory ?? []).reduce((n, m) => n + tokensOf(m.bytes), 0);
-    const skills = this.skills().filter((s) => this.overrides()[s.key] !== "off").reduce((n, s) => n + (s.tokens ?? 0), 0);
+    const skills = this.skills().filter((s) => s.plugin || this.overrides()[s.key] !== "off").reduce((n, s) => n + (s.tokens ?? 0), 0);
     const agents = this.agents().reduce((n, a) => n + a.tokens, 0);
-    const window = windowOf(u.model, u.used, readSetting(shared(KEY), MOD, WINDOW));
+    const choice = readSetting(shared(KEY), MOD, WINDOW);
+    const hud = choice === "auto" ? hudWindow(this.ctx.limits ?? "", this.ctx.session?.path) : null;
+    const window = hud ?? windowOf(u.model, u.used, choice, this.ctx.disk?.autoCompact);
     return { used: u.used, window, ...breakdown({ used: u.used, window, memory, skills, mcpTools: null, mcpInstructions: null, agents }) };
   }
 
@@ -290,12 +297,30 @@ export default class Context extends View {
         .child(this.list(t, "mcp", "MCP servers", mcp)));
   }
 
+  limitsBlock(t) {
+    const now = Math.floor(Date.now() / 1000);
+    const rows = parseLimits(this.ctx?.limits ?? "", now);
+    if (!rows.length) return null;
+    const colour = (pct) => (pct > 80 ? t.ansi1 : pct >= 50 ? t.ansi3 : t.ansi2);
+    return v_flex().flex_none().px(14).py(10).gap(8).border_t(1).border_color(t.border)
+      .child(div().font_semibold().child("Limits"))
+      .children(rows.map((r) => v_flex().gap(4)
+        .child(h_flex().items_center()
+          .child(div().flex_1().child(r.label))
+          .child(div().text_color(t.muted).child(left(r.resetsAt, now)))
+          .child(div().w(48).text_right().text_color(colour(r.percent)).child(`${r.percent}%`)))
+        .child(h_flex().h(6).w_full().rounded(3).overflow_hidden().bg(t.raised)
+          .child(div().h_full().flex_grow(Math.max(r.percent, 0.1)).bg(colour(r.percent)))
+          .child(div().h_full().flex_grow(Math.max(100 - r.percent, 0.1))))));
+  }
+
   pluginRow(t, p) {
     const on = this.pluginOn(p);
     const d = this.ext.details[p.id];
     const latest = this.ext.latest[p.id];
     const updating = Boolean(this.busy[`update:${p.id}`]);
     const error = this.errors[p.id] ?? this.errors[`update:${p.id}`];
+    const cost = costOf(d);
     const adds = d && on ? [`${d.skills.length} ${d.skills.length === 1 ? "skill" : "skills"}`, ...(d.agents.length ? [`${d.agents.length} ${d.agents.length === 1 ? "agent" : "agents"}`] : [])] : [];
     return v_flex().id(`plugin-${p.id}`).flex_none().px(8).py(6).rounded(7).gap(2).hover((s) => s.bg(t.hover))
       .child(h_flex().gap(6).items_center().min_w(0)
@@ -306,6 +331,7 @@ export default class Context extends View {
           .text_color(updating ? t.dim : t.accent).hover((s) => s.bg(t.selected)).tooltip(`Update to ${latest}`)
           .on_click((_e, cx) => this.updatePlugin(p, cx))
           .child(updating ? "…" : "↑")))
+        .when(cost !== null, (e) => e.child(div().flex_none().text_size(11.5).text_color(t.muted).child(`≈${short(cost)}`)))
         .child(div().id(`toggle-${p.id}`).flex_none().cursor_pointer()
           .on_click((_e, cx) => this.togglePlugin(p, on, cx))
           .child(this.toggle(t, on, Boolean(this.busy[p.id])))))
@@ -315,12 +341,13 @@ export default class Context extends View {
   }
 
   skillRow(t, s, i) {
-    const on = this.skillOn(s.key);
-    const canSwitch = Boolean(this.ctx?.session?.cwd);
+    const on = s.plugin || this.skillOn(s.key);
+    const canSwitch = !s.plugin && Boolean(this.ctx?.session?.cwd);
     return v_flex().id(`skill-${i}`).flex_none().px(8).py(4).rounded(7).hover((st) => st.bg(t.hover))
       .child(h_flex().gap(6).items_center().min_w(0)
         .child(div().flex_1().min_w(0).truncate().text_color(on ? t.foreground : t.muted).child(s.name))
         .child(div().flex_none().max_w(140).truncate().text_size(11.5).text_color(t.dim).child(s.source))
+        .when(s.tokens !== null, (e) => e.child(div().flex_none().w(44).text_right().text_size(11.5).text_color(t.muted).child(`≈${short(s.tokens)}`)))
         .when(canSwitch, (e) => e.child(div().id(`skill-toggle-${i}`).flex_none().cursor_pointer()
           .on_click((_e, cx) => this.toggleSkill(s.key, on, cx))
           .child(this.toggle(t, on, Boolean(this.busy[s.key]))))))
@@ -328,7 +355,7 @@ export default class Context extends View {
   }
 
   extensionsBlock(t) {
-    const plugins = this.ext?.plugins ?? [];
+    const plugins = this.ext ? this.plugins() : [];
     const skills = this.skills();
     const mcp = this.mcpServers();
     const counts = { skills: skills.length, plugins: plugins.length, mcp: mcp.length };
@@ -376,6 +403,7 @@ export default class Context extends View {
       .when(!bare, (el) => el.rounded(10).bg(t.background).border_1().border_color(t.border))
       .child(v_flex().id("context-scroll").flex_1().min_h(0).overflow_y_scrollbar()
         .child(this.contextBlock(t))
+        .when(Boolean(this.ctx?.limits), (e) => e.child(this.limitsBlock(t) ?? div()))
         .child(this.extensionsBlock(t)));
   }
 }
