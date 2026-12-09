@@ -61,7 +61,7 @@ export default class Viewer extends View {
       this.note = null;
       break;
     }
-    if (this.text === null) { this.note = `${tries[tries.length - 1]} is not a file${on ? ` on ${on}` : ""}`; return; }
+    if (this.text === null) { this.note = null; this.missing = { path: tries[tries.length - 1], on }; return; }
     this.doc = isMarkdown(this.path) && !line;
     const at = (r) => ({ start: r.start, end: r.start });
     if (!this.doc) this.showCode(line ? at(lineRange(this.text, line)) : null, cx);
@@ -163,6 +163,12 @@ export default class Viewer extends View {
   }
 
   body(t) {
+    if (this.missing) {
+      const { path, on } = this.missing;
+      return v_flex().p(16).gap(6)
+        .child(div().text_size(15).font_medium().text_color(t.foreground).child(`File not found${on ? ` on ${on}` : ""}`))
+        .child(div().text_size(12).text_color(t.dim).child(path));
+    }
     if (this.text === null) return div().p(16).text_color(t.dim).child(this.note ?? "");
     if (this.doc) {
       let view = TextView.markdown("viewer-md", this.text).selectable(true).scrollable(true).raw_html(false)
