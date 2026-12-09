@@ -1,0 +1,19 @@
+{
+  "description": "Side panel for the Claude Code session in the focused terminal: how full its context is, by category, and its skills, plugins and MCP servers; switch plugins and skills, update plugins, reload the session",
+  "title": "Context",
+  "lib": ["settings.js", "poll.js", "exec-tool.js"],
+  "order": 37,
+  "programs": ["jq", "claude"],
+  "icons": ["context.svg"],
+  "panel": {
+    "id": "context",
+    "label": "Context",
+    "icon": "context.svg",
+    "when": null
+  },
+  "settings": [
+    { "key": "refresh_open", "label": "Refresh while open (0 = off)", "description": "How often the panel reads the session's context while you see it. Opening it still reads it once.", "kind": "number", "unit": "s", "default": 3, "min": 0, "max": 60 },
+    { "key": "refresh_hidden", "label": "Refresh while hidden (0 = off)", "description": "How often it reads it while the panel is closed. Opening the panel always reads it at once.", "kind": "number", "unit": "s", "default": 0, "min": 0, "max": 600 },
+    { "key": "window", "label": "Context window", "description": "Auto: 1M when the model id has [1m] or more than 200K is used, else 200K.", "kind": "choice", "default": "auto", "choices": [{ "value": "auto", "label": "Auto" }, { "value": "200k", "label": "200K" }, { "value": "1m", "label": "1M" }] }
+  ]
+}
