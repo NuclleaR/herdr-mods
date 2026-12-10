@@ -24,6 +24,22 @@ test("list: id split into name and marketplace; builtin marked", () => {
   ]);
 });
 
+test("list: other projects' entries are dropped; local beats project beats user", () => {
+  const list = JSON.stringify([
+    { id: "spec@m", version: "1.5.0", scope: "user", enabled: true, projectPath: null },
+    { id: "spec@m", version: "1.1.6", scope: "local", enabled: true, projectPath: "/other" },
+    { id: "spec@m", version: "1.2.0", scope: "project", enabled: false, projectPath: "/work" },
+    { id: "figma@m", version: "2", scope: "project", enabled: true, projectPath: "/work" },
+    { id: "figma@m", version: "3", scope: "local", enabled: false, projectPath: "/work" },
+    { id: "only@m", version: "1", scope: "local", enabled: true, projectPath: "/other" },
+  ]);
+  assert.deepEqual(parseList(list, "/work").map((p) => [p.id, p.version, p.scope, p.enabled]), [
+    ["spec@m", "1.2.0", "project", false],
+    ["figma@m", "3", "local", false],
+  ]);
+  assert.deepEqual(parseList(list, null).map((p) => [p.id, p.scope]), [["spec@m", "user"]]);
+});
+
 test("list: mcp server names from mcpServers", () => assert.deepEqual(parseList(LIST)[2].mcp, ["figma"]));
 test("list: broken JSON gives []", () => assert.deepEqual(parseList("nope"), []));
 
@@ -37,11 +53,13 @@ test("COMPONENTS: skills, commands and agents of every installed plugin, from di
   const p = join(home, ".claude", "plugins");
   const gf = join(p, "cache", "m", "git-flow", "0.6.0");
   const sp = join(p, "cache", "m", "sp", "1.0");
+  const old = join(p, "cache", "m", "git-flow", "0.5.0");
   put(join(p, "installed_plugins.json"), JSON.stringify({ plugins: {
-    "git-flow@m": [{ installPath: gf }],
+    "git-flow@m": [{ installPath: old, version: "0.5.0" }, { installPath: gf, version: "0.6.0" }, { installPath: gf, version: "0.6.0", projectPath: "/a" }, { installPath: gf, version: "0.6.0", projectPath: "/b" }],
     "sp@m": [{ installPath: sp }],
     "gone@m": [{ installPath: join(p, "cache", "m", "gone") }],
   } }));
+  put(join(old, "skills", "legacy", "SKILL.md"), "---\nname: legacy\n---\n");
   put(join(gf, "skills", "smart-push", "SKILL.md"), "---\nname: smart-push\ndescription: stage and push\n---\nlong body");
   put(join(gf, "skills", "gh-pr", "SKILL.md"), "---\ndescription: open a PR\n---\n");
   put(join(gf, "commands", "main.md"), "---\ndescription: to main\n---\nbody");
@@ -49,6 +67,8 @@ test("COMPONENTS: skills, commands and agents of every installed plugin, from di
   const r = spawnSync("sh", ["-c", COMPONENTS], { encoding: "utf8", env: { PATH: process.env.PATH, HOME: home } });
   assert.equal(r.status, 0, r.stderr);
   const d = parseComponents(r.stdout);
+  assert.deepEqual(d["git-flow@m#0.5.0"].skills, ["legacy"]);
+  assert.deepEqual(d["git-flow@m#0.6.0"].skills, ["gh-pr", "smart-push", "main"]);
   assert.deepEqual(d["git-flow@m"].skills, ["gh-pr", "smart-push", "main"]);
   assert.deepEqual(d["git-flow@m"].agents, []);
   assert.equal(d["git-flow@m"].perComponent["smart-push"], tokensOf("name: smart-push\ndescription: stage and push\n".length));

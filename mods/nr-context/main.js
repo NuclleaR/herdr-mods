@@ -34,14 +34,14 @@ async function loadContext(address) {
   return { address, on, session, usage: u.code === 0 ? parseUsage(u.stdout) : null, disk, limits };
 }
 
-async function loadExtensions(on) {
+async function loadExtensions(on, cwd) {
   const list = await execTool("claude", ["plugin", "list", "--json"], { on, timeout: 60_000 });
-  if (list.code !== 0) return { on, plugins: [], details: {}, latest: {}, error: errorOf(list, "claude plugin list") };
-  const plugins = parseList(list.stdout);
+  if (list.code !== 0) return { on, cwd, plugins: [], details: {}, latest: {}, error: errorOf(list, "claude plugin list") };
+  const plugins = parseList(list.stdout, cwd);
   const c = await exec("sh", ["-c", COMPONENTS], { on });
   const details = c.code === 0 ? parseComponents(c.stdout) : {};
   const l = await exec("sh", ["-c", LATEST], { on });
-  return { on, plugins, details, latest: l.code === 0 ? parseLatest(l.stdout) : {} };
+  return { on, cwd, plugins, details, latest: l.code === 0 ? parseLatest(l.stdout) : {} };
 }
 
 const COLOURS = { blue: (t) => t.ansi4, orange: (t) => t.blocked, green: (t) => t.ansi2, amber: (t) => t.ansi3, grey: (t) => t.muted, dark: (t) => t.border };
@@ -89,7 +89,7 @@ export default class Context extends View {
         const ctx = await loadContext(address);
         if (request !== this.request) return;
         this.ctx = ctx;
-        if (!this.ext || this.ext.on !== ctx.on) this.refreshExtensions(cx);
+        if (!this.ext || this.ext.on !== ctx.on || this.ext.cwd !== (ctx.session?.cwd ?? null)) this.refreshExtensions(cx);
         cx.notify();
       } catch (e) {
         if (request === this.request) { this.ctx = { address, error: `${e.message ?? e}` }; cx.notify(); }
@@ -102,13 +102,14 @@ export default class Context extends View {
   refreshExtensions(cx) {
     if (!this.address || this.extLoading) return;
     const on = machineOf(this.address);
+    const cwd = this.ctx?.address === this.address ? this.ctx.session?.cwd ?? null : null;
     this.extLoading = true;
     cx.spawn(async (cx) => {
       try {
-        this.ext = await loadExtensions(on);
+        this.ext = await loadExtensions(on, cwd);
         this.flip = {};
       } catch (e) {
-        this.ext = { on, plugins: [], details: {}, latest: {}, error: `${e.message ?? e}` };
+        this.ext = { on, cwd, plugins: [], details: {}, latest: {}, error: `${e.message ?? e}` };
       } finally {
         this.extLoading = false;
         cx.notify();
@@ -138,17 +139,26 @@ export default class Context extends View {
 
   togglePlugin(p, on, cx) {
     this.flip[p.id] = !on;
-    this.run(p.id, cx, () => execTool("claude", pluginArgs(on ? "disable" : "enable", p.id), { on: this.ctx?.on ?? null, timeout: 120_000 }), (cx) => {
+    this.run(p.id, cx, () => execTool("claude", pluginArgs(on ? "disable" : "enable", p.id, p.scope), this.pluginOptions(120_000)), (cx) => {
       this.pending.plugins = true;
       this.refreshExtensions(cx);
     });
   }
 
   updatePlugin(p, cx) {
-    this.run(`update:${p.id}`, cx, () => execTool("claude", pluginArgs("update", p.id), { on: this.ctx?.on ?? null, timeout: 300_000 }), (cx) => {
+    this.run(`update:${p.id}`, cx, () => execTool("claude", pluginArgs("update", p.id, p.scope), this.pluginOptions(300_000)), (cx) => {
       this.pending.plugins = true;
       this.refreshExtensions(cx);
     });
+  }
+
+  pluginOptions(timeout) {
+    const cwd = this.ext?.cwd;
+    return { on: this.ctx?.on ?? null, timeout, ...(cwd ? { cwd } : {}) };
+  }
+
+  details(p) {
+    return this.ext?.details[`${p.id}#${p.version ?? ""}`] ?? this.ext?.details[p.id];
   }
 
   toggleSkill(key, on, cx) {
@@ -171,7 +181,7 @@ export default class Context extends View {
     cx.spawn(async (cx) => {
       try {
         for (const step of steps) {
-          const r = await exec("hc", step, { on });
+          const r = await execTool("hc", step, { on });
           if (r.code !== 0) throw new Error(errorOf(r, `hc ${step[0]}`));
         }
         this.pending = { plugins: false, skills: false };
@@ -202,7 +212,7 @@ export default class Context extends View {
   skills() {
     const out = [];
     for (const p of this.ext?.plugins ?? []) {
-      const d = this.ext.details[p.id];
+      const d = this.details(p);
       if (!p.enabled || !d) continue;
       for (const s of d.skills) out.push({ key: `${p.name}:${s}`, name: `${p.name}:${s}`, source: p.id, tokens: d.perComponent[s] ?? null, plugin: true });
     }
@@ -211,14 +221,14 @@ export default class Context extends View {
   }
 
   plugins() {
-    const cost = (p) => costOf(this.ext.details[p.id]) ?? -1;
+    const cost = (p) => costOf(this.details(p)) ?? -1;
     return [...(this.ext?.plugins ?? [])].sort((a, b) => cost(b) - cost(a));
   }
 
   agents() {
     const out = [];
     for (const p of this.ext?.plugins ?? []) {
-      const d = this.ext.details[p.id];
+      const d = this.details(p);
       if (p.enabled && d) for (const a of d.agents) out.push({ name: `${p.name}:${a}`, tokens: d.perComponent[a] ?? 0 });
     }
     return out;
@@ -316,7 +326,7 @@ export default class Context extends View {
 
   pluginRow(t, p) {
     const on = this.pluginOn(p);
-    const d = this.ext.details[p.id];
+    const d = this.details(p);
     const latest = this.ext.latest[p.id];
     const updating = Boolean(this.busy[`update:${p.id}`]);
     const error = this.errors[p.id] ?? this.errors[`update:${p.id}`];

@@ -118,8 +118,18 @@ test("taskId from a branch", () => {
   assert.equal(taskId("feat/004-recipe-model"), "004");
   assert.equal(taskId("user/feat/PV-6809-ip-data"), "6809");
   assert.equal(taskId("feat/edit-spendings"), null);
+  assert.equal(taskId("2026-11-27-model-api-migration"), null);
+  assert.equal(taskId("feat/2026-12-08-restore-guard"), null);
   assert.equal(taskId("main"), null);
   assert.equal(taskId(null), null);
+});
+
+test("taskFolder: a folder named exactly as the branch wins, without an id", () => {
+  const names = ["2026-11-27-model-api-migration", "2026-12-08-restore-guard"];
+  assert.equal(taskFolder(names, null, "2026-11-27-model-api-migration"), "2026-11-27-model-api-migration");
+  assert.equal(taskFolder(names, null, "feat/2026-11-27-model-api-migration"), "2026-11-27-model-api-migration");
+  assert.equal(taskFolder(names, null, "2026-11-28-other"), null);
+  assert.equal(taskFolder(["PV-6809-ip-data", "PV-6809-x"], "6809", "PV-6809-x"), "PV-6809-x");
 });
 
 test("taskFolder matches both folder forms, not other numbers", () => {

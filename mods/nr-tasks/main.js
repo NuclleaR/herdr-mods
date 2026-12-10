@@ -46,12 +46,13 @@ async function findTask(t, on) {
   if (label && isPlanPath(todo)) return { folder: todo.slice(0, todo.lastIndexOf("/")), file: todo.slice(todo.lastIndexOf("/") + 1), root: null, by: "session" };
   if (label) return { folder: label, root: null, by: "session" };
   const pane = panes().find((p) => p.terminal === t.address);
-  const id = taskId(pane?.branch ?? null);
-  if (!id || !pane?.cwd) return null;
+  const branch = pane?.branch ?? null;
+  const id = taskId(branch);
+  if (!branch || !pane?.cwd) return null;
   const [root] = await lines("git", ["rev-parse", "--show-toplevel"], { cwd: pane.cwd, on });
   if (!root) return null;
   for (const dir of ["doc", "specs"]) {
-    const name = taskFolder(await lines("ls", [`${root}/${dir}`], { on }), id);
+    const name = taskFolder(await lines("ls", [`${root}/${dir}`], { on }), id, branch);
     if (name) return { folder: `${root}/${dir}/${name}`, root, by: "branch" };
   }
   return null;

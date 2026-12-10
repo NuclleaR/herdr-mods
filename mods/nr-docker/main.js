@@ -22,10 +22,13 @@ const ACTIONS = {
   remove: (id) => ["rm", "-f", id],
 };
 
-const CLOSE = `trap : INT
+const CLOSE = `stopped=; trap 'stopped=1' INT
 mode=$1; shift
 "$@"
-if [ "$mode" = hold ]; then printf '\\n[container stopped · Enter closes]'; read _; fi
+if [ -z "$stopped" ]; then
+  if [ "$mode" = hold ]; then printf '\\n[container stopped · Enter closes]'; else printf '\\n[logs ended: the container stopped or restarted · Enter closes]'; fi
+  read _
+fi
 hc kill "$HC_TERMINAL_ID" >/dev/null 2>&1`;
 
 function openLogs(container) {

@@ -30,11 +30,21 @@ export function parseLatest(stdout) {
   return out;
 }
 
-export function parseList(json) {
+const RANK = { user: 0, project: 1, local: 2 };
+
+export function parseList(json, cwd = null) {
   let list;
   try { list = JSON.parse(json); } catch { return []; }
   if (!Array.isArray(list)) return [];
-  return list.filter((p) => typeof p?.id === "string").map((p) => {
+  const here = new Map();
+  for (const p of list) {
+    if (typeof p?.id !== "string") continue;
+    const scope = p.scope ?? "user";
+    if (scope !== "user" && (!cwd || p.projectPath !== cwd)) continue;
+    const was = here.get(p.id);
+    if (!was || (RANK[scope] ?? 0) > (RANK[was.scope ?? "user"] ?? 0)) here.set(p.id, p);
+  }
+  return [...here.values()].map((p) => {
     const at = p.id.lastIndexOf("@");
     const marketplace = at > 0 ? p.id.slice(at + 1) : "";
     const builtin = marketplace === "builtin";
@@ -44,6 +54,7 @@ export function parseList(json) {
       marketplace,
       version: p.version && p.version !== "unknown" ? p.version : null,
       enabled: p.enabled === true,
+      scope: p.scope ?? "user",
       builtin,
       summary: p.summary ?? null,
       mcp: Object.keys(p.mcpServers ?? {}),
@@ -63,7 +74,7 @@ export const COMPONENTS = [
   '  bytes=0; [ -n "$front" ] && bytes=$(printf "%s\\n" "$front" | wc -c | tr -d " ")',
   '  printf "comp\\t%s\\t%s\\t%s\\t%s\\n" "$1" "$2" "$name" "$bytes"',
   '}',
-  'jq -r \'.plugins // {} | to_entries[] | [.key, (.value[0].installPath // "")] | @tsv\' "$dir/installed_plugins.json" 2>/dev/null |',
+  'jq -r \'.plugins // {} | to_entries[] | .key as $k | .value | unique_by(.installPath) | .[] | [($k + "#" + (.version // "")), (.installPath // "")] | @tsv\' "$dir/installed_plugins.json" 2>/dev/null |',
   'while IFS="$(printf "\\t")" read -r id path; do',
   '  [ -n "$path" ] && [ -d "$path" ] || continue',
   '  for f in "$path"/skills/*/SKILL.md; do [ -f "$f" ] && one "$id" skill skill "$f" "$(basename "$(dirname "$f")")"; done',
@@ -84,6 +95,7 @@ export function parseComponents(stdout) {
     const [kind, id, what, name, bytes] = line.split("\t");
     if (kind !== "comp" || !id || !name) continue;
     const d = (out[id] ??= { skills: [], agents: [], perComponent: {} });
+    out[id.slice(0, id.lastIndexOf("#"))] = d;
     (what === "agent" ? d.agents : d.skills).push(name);
     d.perComponent[name] = Math.ceil((Number(bytes) || 0) / 4);
   }

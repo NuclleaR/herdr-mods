@@ -47,9 +47,9 @@ test("broken JSON is left alone and the script fails", () => {
   assert.equal(existsSync(join(dir, ".claude", "settings.local.json.nr-context")), false);
 });
 
-test("pluginArgs: user scope", () => {
+test("pluginArgs: the entry's own scope, user when unknown", () => {
   assert.deepEqual(pluginArgs("disable", "superpowers@claude-plugins-official"), ["plugin", "disable", "superpowers@claude-plugins-official", "--scope", "user"]);
-  assert.deepEqual(pluginArgs("update", "a@m"), ["plugin", "update", "a@m", "--scope", "user"]);
+  assert.deepEqual(pluginArgs("update", "a@m", "local"), ["plugin", "update", "a@m", "--scope", "local"]);
 });
 
 test("reloadSteps: ctrl+u first, only the needed commands", () => {

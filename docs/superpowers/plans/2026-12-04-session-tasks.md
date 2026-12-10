@@ -96,3 +96,4 @@
 - SessionStart picks the newest task-list write by entry timestamp across the transcript and subagents.
 - The panel's hook check replaces an outdated `nr-task.sh` on a set-up machine (settings untouched); Set up keeps a symlinked `settings.json` a link.
 - A closed terminal shows "The terminal is closed", never the Set up box.
+- After the user hit it (2026-12-10): branch `2026-11-27-model-api-migration` read as task `2026` and showed `doc/2026-12-08-restore-guard`. A branch starting with a date (`YYYY-MM-DD-`) has no task number now, and a `doc`/`specs` folder named exactly as the branch's last segment wins over the number match (`taskFolder(names, id, branch)`). The branch guess was reached because the agent ticked its TODO with `sed -i` through Bash, which the Write|Edit|MultiEdit hook does not see.

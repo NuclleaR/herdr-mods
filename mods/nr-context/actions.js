@@ -13,8 +13,8 @@ export const SET_OVERRIDE = [
   'mv "$tmp" "$f"',
 ].join("\n");
 
-export function pluginArgs(action, id) {
-  return ["plugin", action, id, "--scope", "user"];
+export function pluginArgs(action, id, scope = "user") {
+  return ["plugin", action, id, "--scope", scope];
 }
 
 export function reloadSteps(pending, terminal) {

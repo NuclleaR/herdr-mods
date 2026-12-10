@@ -58,10 +58,14 @@ export function inlineParts(text) {
 }
 
 export function taskId(branch) {
-  return branch ? (/^(?:[A-Za-z]+-)?(\d+)-/.exec(branch.slice(branch.lastIndexOf("/") + 1))?.[1] ?? null) : null;
+  const name = branch ? branch.slice(branch.lastIndexOf("/") + 1) : "";
+  if (!name || /^\d{4}-\d{2}-\d{2}-/.test(name)) return null;
+  return /^(?:[A-Za-z]+-)?(\d+)-/.exec(name)?.[1] ?? null;
 }
 
-export function taskFolder(names, id) {
+export function taskFolder(names, id, branch = null) {
+  const own = branch ? branch.slice(branch.lastIndexOf("/") + 1) : "";
+  if (own && names.includes(own)) return own;
   if (!id) return null;
   const re = new RegExp(`^(?:[A-Za-z]+-)?${id}-`);
   return names.filter((n) => re.test(n)).sort().pop() ?? null;
