@@ -1,6 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pinKey, pinsOf, togglePin, splitPinned, filterGroups, groupRecipes } from "./pins.js";
+import { pinKey, pinsOf, togglePin, splitPinned, filterGroups, groupRecipes, needsInput } from "./pins.js";
+
+test("needsInput: a + parameter or one without a default; * and defaulted ones don't", () => {
+  const p = (kind, def = null) => ({ name: "x", kind, default: def });
+  assert.equal(needsInput({ parameters: [] }), false);
+  assert.equal(needsInput({ parameters: [p("star")] }), false);
+  assert.equal(needsInput({ parameters: [p("singular", "dev")] }), false);
+  assert.equal(needsInput({ parameters: [p("singular")] }), true);
+  assert.equal(needsInput({ parameters: [p("plus")] }), true);
+  assert.equal(needsInput({ parameters: [p("singular", "a"), p("star")] }), false);
+});
 
 test("groupRecipes: the justfile's order, groups by their first recipe; private ones out", () => {
   const g = (group) => [{ group }];

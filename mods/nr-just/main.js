@@ -1,7 +1,7 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState } from "gpui-base";
 import { props, run, shared, setShared, theme } from "herdr";
-import { PINS, pinKey, pinsOf, togglePin, splitPinned, filterGroups, groupRecipes } from "./pins.js";
+import { PINS, pinKey, pinsOf, togglePin, splitPinned, filterGroups, groupRecipes, needsInput } from "./pins.js";
 import { execTool } from "./exec-tool.js";
 import { KEY, readSetting } from "./settings.js";
 import { MOD, RUN_IN } from "./settings-spec.js";
@@ -111,7 +111,7 @@ export default class MyJust extends View {
 
   runRecipe(recipe, cx) {
     if (this.asking === recipe.name) this.start(recipe.name, this.input?.value() ?? "");
-    else if (recipe.parameters.length) this.ask(recipe, "", null);
+    else if (needsInput(recipe)) this.ask(recipe, "", null);
     else this.start(recipe.name, "");
     cx.notify();
   }
@@ -155,7 +155,7 @@ export default class MyJust extends View {
           .child(div().id(`just-run-${recipe.name}`).h(28).px(10).flex().items_center().gap(4).rounded(7).cursor_pointer()
             .bg(t.raised).border_1().border_color(t.border).text_size(12).text_color(t.accent)
             .hover((s) => s.bg(t.hover))
-            .tooltip(recipe.parameters.length && !open ? "Run (asks for its parameters first)" : "Run")
+            .tooltip(needsInput(recipe) && !open ? "Run (asks for its parameters first)" : "Run")
             .on_click(stop((cx) => this.runRecipe(recipe, cx)))
             .child("▷ Run"))
           .child(div().id(`just-pin-${recipe.name}`).size(28).flex().items_center().justify_center().rounded(7).cursor_pointer()

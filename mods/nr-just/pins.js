@@ -22,6 +22,10 @@ export function togglePin(store, key, name) {
   return out;
 }
 
+export function needsInput(recipe) {
+  return recipe.parameters.some((p) => p.kind === "plus" || (p.kind === "singular" && p.default === null));
+}
+
 export function groupRecipes(recipes, order) {
   const all = Object.values(recipes).filter((r) => !r.private);
   const at = new Map(order.map((name, i) => [name, i]));

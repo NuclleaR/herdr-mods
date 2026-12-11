@@ -133,6 +133,31 @@ export default class Viewer extends View {
     run("terminal.paste");
   }
 
+  splitTarget() {
+    const own = panes().find((p) => p.pane === (props()?.pane ?? focused()?.pane) && p.mod === "nr-preview");
+    const host = this.p.terminal ? panes().find((p) => p.terminal === this.p.terminal) : null;
+    return own && host && own.tab !== host.tab ? { own, host } : null;
+  }
+
+  splitRight() {
+    const target = this.splitTarget();
+    if (!target) return;
+    const { own, host } = target;
+    const r = !this.doc && this.code ? this.code.selected_range() : null;
+    const { file, on, cwd, ref, terminal } = this.p;
+    try {
+      run("pane.focus", { pane: host.pane });
+      run("pane.split", {
+        pane: host.pane, direction: "right", mod: "nr-preview",
+        props: { file, on: on ?? null, cwd: cwd ?? null, ref: ref ?? null, terminal, line: r ? lineOf(this.text, r.start) : null },
+      });
+      if (panes().filter((p) => p.tab === own.tab).length > 1) run("pane.close", { pane: own.pane });
+      else run("tab.close", { id: own.tab });
+    } catch (error) {
+      notify({ title: "Could not open the split", body: `${error}`, level: "error" });
+    }
+  }
+
   copy(cx) {
     cx.write_to_clipboard(this.snippet());
     this.copied = true;
@@ -211,6 +236,7 @@ export default class Viewer extends View {
             .child(this.button("viewer-code", "Code", (cx) => this.showCode(null, cx), t, !this.doc))))
           .child(this.button("viewer-copy", this.copied ? "Copied" : "Copy", (cx) => this.copy(cx), t))
           .when(alive, (e) => e.child(this.button("viewer-agent", "→ Agent", (cx) => this.toAgent(cx), t)))
+          .when(Boolean(this.splitTarget()), (e) => e.child(this.button("viewer-split", "⇥ Split right", () => this.splitRight(), t)))
           .when(!this.p.ref, (e) => e.child(this.button("viewer-edit", "Edit", () => this.edit(), t)))))
       .child(this.body(t));
   }
