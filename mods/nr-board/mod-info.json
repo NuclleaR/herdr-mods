@@ -20,6 +20,7 @@
   "lib": [
     "main-stack.js",
     "exec-tool.js",
+    "pane-folder.js",
     "open-link.js",
     "link-rules.js",
     "worktree.js",

@@ -2,7 +2,8 @@
   "description": "Ctrl+click a file path in a terminal: it opens read-only in a new tab, Markdown as a document; select, search, copy or send to the agent",
   "lib": [
     "editor.js",
-    "exec-tool.js"
+    "exec-tool.js",
+    "pane-folder.js"
   ],
   "link_handler": true,
   "order": 90

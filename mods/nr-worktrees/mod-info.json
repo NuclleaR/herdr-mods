@@ -4,6 +4,7 @@
   "was": "my-worktrees",
   "lib": [
     "exec-tool.js",
+    "pane-folder.js",
     "settings.js",
     "poll.js",
     "wt-git.js",

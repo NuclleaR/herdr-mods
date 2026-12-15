@@ -3,6 +3,7 @@ import { h_flex, v_flex, InputState, Input } from "gpui-base";
 import { checking, closeOverlay, focused, notify, panes, props, setShared, shared, spaces, theme } from "herdr";
 import { showTerminals, toggleView } from "./main-stack.js";
 import { execTool } from "./exec-tool.js";
+import { folderOf } from "./pane-folder.js";
 import { openBranch } from "./worktree.js";
 import { openUrl } from "./open-link.js";
 import { KEY, readSetting } from "./settings.js";
@@ -31,6 +32,8 @@ function focusedPlace() {
   const space = spaces().find((s) => s.active), f = focused();
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
+  const own = pane?.mod ? folderOf(pane.pane) : null;
+  if (own?.cwd) return { cwd: own.cwd, on: own.on ?? on };
   return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
 }
 

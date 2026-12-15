@@ -9,6 +9,7 @@ import { MERGE_METHOD } from "./merge-methods.js";
 import { mergeRequest } from "./merge.js";
 import { hasView, showView } from "./main-stack.js";
 import { execTool } from "./exec-tool.js";
+import { folderOf } from "./pane-folder.js";
 import { openBranch } from "./worktree.js";
 import { openUrl } from "./open-link.js";
 import { KEY, readSetting } from "./settings.js";
@@ -20,6 +21,8 @@ function focusedPlace() {
   const space = spaces().find((s) => s.active), f = focused();
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
+  const own = pane?.mod ? folderOf(pane.pane) : null;
+  if (own?.cwd) return { cwd: own.cwd, on: own.on ?? on };
   return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
 }
 
@@ -371,6 +374,7 @@ export default class MyPrs extends View {
             .children(s.jobs.map((j, k) => h_flex().flex_none().min_h(32).pl(30).pr(8).gap(8).items_center()
               .child(div().flex_none().text_size(12).child(CHECK_ICON[j.state]))
               .child(div().flex_1().min_w(0).text_size(13).child(selectable(`job-name-${i}-${k}`, j.name)))
+              .when(Boolean(j.run), (e) => e.child(div().flex_none().text_size(12).text_color(t.dim).child(`run #${j.run}`)))
               .child(div().flex_none().text_size(12).text_color(t.dim).child(duration(j.seconds)))
               .child(this.button(t, `job-send-${i}-${k}`, this.copied === `job-send-${i}-${k}` ? "✅ Sent" : "Send to agent",
                 (_e, cx) => this.sendToAgent(jobText(s, j), `job-send-${i}-${k}`, cx)))

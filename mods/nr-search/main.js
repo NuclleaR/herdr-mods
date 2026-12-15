@@ -4,6 +4,7 @@ import { checking, closeOverlay, exec, focused, nextCommand, panes, props, readT
 import { KEY, readSetting } from "./settings.js";
 import { MOD, MATCHES } from "./settings-spec.js";
 import { execTool, loginArgv } from "./exec-tool.js";
+import { folderOf } from "./pane-folder.js";
 import { SH_RG, SH_GIT, SH_NESTED, rgArgs, gitGrepArgs, parseRg, parseGitGrep, group, lineStart } from "./search.js";
 
 const TARGET = "nr-search.target";
@@ -19,6 +20,8 @@ function location() {
   const space = spaces().find((s) => s.active), f = focused();
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
+  const own = pane?.mod ? folderOf(pane.pane) : null;
+  if (own?.cwd) return { cwd: own.cwd, on: own.on ?? on };
   return { cwd: pane?.cwd || f?.cwd || space?.folder || null, on };
 }
 

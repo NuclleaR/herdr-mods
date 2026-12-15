@@ -4,6 +4,7 @@
   "was": "my-prs",
   "lib": [
     "exec-tool.js",
+    "pane-folder.js",
     "open-link.js",
     "link-rules.js",
     "worktree.js",

@@ -133,15 +133,22 @@ is grey and last. The data format is the contract above, unchanged.
    2:30. 13 sessions." and "8 tasks, 4 still open.". A warning line for sample data or
    `gitlab_error`.
 3. Week by task: one bar split into the tasks' shares, labelled where wide enough.
-4. Bottom row:
-   - left half: `summary` in the top 2/3, and in the bottom 1/3 (each scrolls on its own) "План на понеділок" from `plan[]` (numbered: the
-     action, the task key that selects the task, Resume ▶ when `session_id` is set);
-   - right half: every task (dot, key, title, time, share, mini bar, MR state, `next_step`
+4. Bottom row, three columns 30 / 30 / 40 % (since 2026-12-15, the user's call), each
+   scrolling on its own:
+   - `summary`;
+   - "План на понеділок" from `plan[]` as a checklist: a checkbox, the action, the task key
+     that selects the task, Resume ▶ when `session_id` is set. A checked item looks the same
+     otherwise (no strike-through, it stays in place); the header counts done / all. Marks
+     live on the shown space's machine in `~/.cache/herdr-weekly/<from>_<to>.done.json`, a
+     JSON array of the checked actions' texts. Only the view writes it (whole file, through a
+     temp file and `mv`, one write at a time); the analysis never does, so a re-run keeps
+     the marks of items whose text did not change, and the script may read it;
+   - every task (dot, key, title, time, share, mini bar, MR state, `next_step`
      as one line), scrolling when they do not fit; never hidden behind "+N more". Under it
      the per-day columns: stacked by task from `sessions[].per_day` (`[{date, agent_ms}]`,
      summed per task via `session_ids`), or, without `per_day`, plain bars from
      `days[].agent_ms`. A session's time is never split evenly.
-   A selected task's detail pane takes the left half and scrolls: ЗРОБЛЕНО
+   A selected task's detail pane takes the summary column and scrolls: ЗРОБЛЕНО
    (`what_was_done`), ДЕ ЗУПИНИВСЯ (`where_stopped`), ДАЛІ (`next_step`), Resume, the
    sessions with `last_at` and `stopped.text`, the MRs with state and ↗.
 5. Report: when `report` (Markdown) is present, a "Report" toggle in the header replaces the
@@ -155,8 +162,10 @@ marks). All of `report`, `plan`, `where_stopped` and `per_day` are optional.
 ## Actions
 
 - ‹ › previous / next week: cached data first, the script only when the week has none.
-- A card click selects it. Resume opens a new pane in the session's `cwd` running
-  `claude --resume <id>`: `resume_session_id`, else the session with the latest `last_at`.
+- A card click selects it. Resume selects the open space (same machine) whose folder is the
+  session's `cwd` or that has a pane there; with none it shows the error "No open space in <cwd>"
+  (the user's call, 2026-12-14: no split, no new space). The session is `resume_session_id`,
+  else the one with the latest `last_at`.
   The view first checks that `cwd` exists on the machine; when it does not, Resume is hidden
   and the hint says "worktree removed: <cwd>" (no fallback folder).
 - Long `stopped.text` and `next_step` are cut to the pane's width.
@@ -174,7 +183,6 @@ default 3, 0 = only ↻); past weeks only on ↻.
 
 - The Weekly button is a Panels switch like the others; a new switch starts off, so it is
   switched on once in Panels. No hotkey (none was asked).
-- Resume splits the Weekly tab's pane to the right with the resumed session.
 - Keys work once the view has focus (a click in it): ← → week, Enter Resume, o the first MR,
   r ↻, Esc closes the detail.
 - The cache keeps the script's whole JSON, extra fields included, and reads it through the

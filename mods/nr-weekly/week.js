@@ -1,5 +1,4 @@
 export const WEEKLY = "nr.weekly";
-
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const STATUSES = ["merged", "mr_open", "no_mr"];
 const pad = (n) => String(n).padStart(2, "0");
@@ -172,6 +171,18 @@ const machineKey = (machine) => machine ?? "";
 export function cacheGet(store, machine, key) {
   const entry = obj(obj(store)?.[machineKey(machine)])?.[key];
   return obj(entry) && "data" in entry ? { data: entry.data, at: entry.at } : null;
+}
+
+export const doneFile = (w) => `${w.from}_${w.to}.done.json`;
+
+export function parseDone(text) {
+  let list = [];
+  try {
+    list = JSON.parse(text || "[]");
+  } catch {
+    list = [];
+  }
+  return new Set(Array.isArray(list) ? list.filter((x) => typeof x === "string") : []);
 }
 
 export function cachePut(store, machine, key, data, at) {

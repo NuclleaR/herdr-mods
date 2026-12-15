@@ -1,6 +1,7 @@
 import { View, div } from "gpui-kit";
 import { closeOverlay, focused, notify, props, spaces } from "herdr";
 import { execTool } from "./exec-tool.js";
+import { folderOf } from "./pane-folder.js";
 
 function fail(title, body) {
   notify({ title, body, level: "error" });
@@ -9,14 +10,16 @@ function fail(title, body) {
 async function openFocusedFolder() {
   const now = focused();
   const space = spaces().find((s) => s.id === now?.space);
-  const folder = now?.cwd || space?.folder;
+  const own = now?.pane ? folderOf(now.pane) : null;
+  const folder = own?.cwd || now?.cwd || space?.folder;
+  const machine = own?.cwd ? own.on ?? space?.machine : space?.machine;
   if (!folder) {
     fail("Open in VS Code", "The focused pane has no folder.");
     return;
   }
 
-  const args = space?.machine
-    ? ["--remote", `ssh-remote+${space.machine}`, folder]
+  const args = machine
+    ? ["--remote", `ssh-remote+${machine}`, folder]
     : [folder];
 
   try {

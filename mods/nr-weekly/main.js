@@ -9,7 +9,7 @@ import { MOD, REFRESH } from "./settings-spec.js";
 import { INSTALL, RUN, ZONE } from "./install.js";
 import {
   WEEKLY, analysisNote, cacheGet, scriptArgs, cachePut, hasPerDay, headline, hm, isCurrent, needsFetch, normalize, plainInline, pollPending, ranked, resumeIdOf,
-  resumeSession, shiftWeek, stamp, weekKey, weekOf, withResumeLinks,
+  resumeSession, shiftWeek, stamp, weekKey, weekOf, withResumeLinks, doneFile, parseDone,
 } from "./week.js";
 
 const MONO = "monospace";
@@ -19,7 +19,11 @@ const SCRIPT = "~/.local/bin/herdr-weekly";
 const spinner = (t) => svg("mods/workspace-chrome/spinner.svg").size(14).text_color(t.accent).spin(900);
 const DOCS ="https://github.com/NuclleaR/herdr-mods/blob/main/docs/weekly-data.md";
 const message = (error) => error?.message ?? `${error}`;
-const quote = (s) => `'${String(s).replaceAll("'", `'\\''`)}'`;
+const DONE_DIR = `"$HOME/.cache/herdr-weekly"`;
+const READ_DONE = `cat ${DONE_DIR}/"$1" 2>/dev/null || true`;
+const WRITE_DONE = `mkdir -p ${DONE_DIR} && printf '%s\\n' "$2" > ${DONE_DIR}/"$1.tmp" && mv ${DONE_DIR}/"$1.tmp" ${DONE_DIR}/"$1"`;
+const column =(share) => v_flex().flex_basis(0).flex_grow(share).min_w(0).h_full().min_h(0);
+const trimSlash =(p) => (p ?? "").replace(/\/+$/, "");
 const machineNow = () => spaces().find((s) => s.active)?.machine ?? null;
 const dateRange = (w) => `${w.from} – ${w.to}`;
 const clock = (iso) => {
@@ -58,6 +62,8 @@ export default class Weekly extends View {
     this.lastFetch = 0;
     this.pendingSince = null;
     this.cwds = new Map();
+    this.doneRequest = 0;
+    this.done = null;
     if (checking()) return;
     this.follow(cx);
     cx.timer.every(TICK, (cx) => {
@@ -133,6 +139,7 @@ export default class Weekly extends View {
     }
     if (this.data?.pending) this.pendingSince = Date.now();
     this.checkAll(cx);
+    this.loadDone(cx);
     if (!entry || this.due()) this.fetch(cx);
     cx.notify();
   }
@@ -225,7 +232,14 @@ export default class Weekly extends View {
       return;
     }
     if (this.cwds.get(s.cwd) !== true) return;
-    run("pane.split", { direction: "right", argv: ["sh", "-lc", `cd ${quote(s.cwd)} && exec claude --resume ${quote(s.id)}`] });
+    const dir = trimSlash(s.cwd);
+    const inDir = new Set(panes().filter((p) => p.cwd && trimSlash(p.cwd) === dir).map((p) => p.space));
+    const space = spaces().find((x) => (x.machine ?? null) === this.machine && (trimSlash(x.folder) === dir || inDir.has(x.id)));
+    if (!space) {
+      notify({ title: `No space for ${what}`, body: `No open space in ${s.cwd}.`, level: "error" });
+      return;
+    }
+    run("space.select", { id: space.id });
   }
 
   link(url) {
@@ -375,24 +389,71 @@ export default class Weekly extends View {
   }
 
   summaryPane(t, d) {
-    return v_flex().flex_1().min_w(0).h_full().min_h(0).gap(16)
-      .child(v_flex().flex_1().flex_grow(2).min_h(0).gap(8)
-        .child(this.section(t, "Summary"))
-        .child(v_flex().id("week-summary-scroll").flex_1().min_h(0).overflow_y_scrollbar().pr(12)
-          .child(d.summary
-            ? div().text_size(15).line_height("24px").text_color(t.foreground).child(this.md("week-summary", d.summary))
-            : div().text_color(t.dim).child(this.updating() ? "The analysis is on its way." : "No analysis for this week."))))
-      .when(d.plan.length > 0, (e) => e.child(v_flex().flex_1().min_h(0).gap(8)
-        .child(this.section(t, "План на понеділок", `${d.plan.length}`))
-        .child(v_flex().id("week-plan").flex_1().min_h(0).overflow_y_scrollbar().gap(6).pr(12)
-          .children(d.plan.map((p, i) => this.planRow(t, p, i))))));
+    return v_flex().size_full().min_h(0).gap(8)
+      .child(this.section(t, "Summary"))
+      .child(v_flex().id("week-summary-scroll").flex_1().min_h(0).overflow_y_scrollbar().pr(12)
+        .child(d.summary
+          ? div().text_size(15).line_height("24px").text_color(t.foreground).child(this.md("week-summary", d.summary))
+          : div().text_color(t.dim).child(this.updating() ? "The analysis is on its way." : "No analysis for this week.")));
   }
 
-  planRow(t, p, i) {
+  loadDone(cx) {
+    const request = ++this.doneRequest, file = doneFile(this.week), on = this.machine ?? undefined;
+    this.done = null;
+    cx.spawn(async (cx) => {
+      let done = new Set();
+      try {
+        done = parseDone((await exec("sh", ["-c", READ_DONE, "sh", file], { on })).stdout);
+      } catch (e) {
+        notify({ title: "Could not read the checked plan items", body: message(e), level: "error" });
+      }
+      if (request !== this.doneRequest) return;
+      this.done = done;
+      cx.notify();
+    });
+  }
+
+  togglePlan(text, cx) {
+    if (!this.done) return;
+    if (this.done.has(text)) this.done.delete(text);
+    else this.done.add(text);
+    const file = doneFile(this.week), body = JSON.stringify([...this.done]), on = this.machine ?? undefined;
+    const before = this.doneWrite ?? Promise.resolve();
+    let finish = () => {};
+    this.doneWrite = new Promise((resolve) => { finish = resolve; });
+    cx.spawn(async () => {
+      await before;
+      try {
+        const r = await exec("sh", ["-c", WRITE_DONE, "sh", file, body], { on });
+        if (r.code !== 0) throw new Error(r.stderr.trim() || `exited with ${r.code}`);
+      } catch (e) {
+        notify({ title: "Could not save the checked plan items", body: message(e), level: "error" });
+      }
+      finish();
+    });
+  }
+
+  planPane(t, d) {
+    const done = this.done ?? new Set();
+    const left = d.plan.filter((p) => !done.has(p.action)).length;
+    return v_flex().size_full().min_h(0).gap(8)
+      .child(this.section(t, "План на понеділок", d.plan.length ? `${d.plan.length - left} / ${d.plan.length}` : null))
+      .child(d.plan.length
+        ? v_flex().id("week-plan").flex_1().min_h(0).overflow_y_scrollbar().gap(6).pr(12)
+          .children(d.plan.map((p, i) => this.planRow(t, p, i, done.has(p.action))))
+        : div().text_color(t.dim).child(this.updating() ? "The analysis is on its way." : "No plan for this week."));
+  }
+
+  planRow(t, p, i, checked) {
     const s = p.session_id ? this.data.sessions.get(p.session_id) : null;
     const there = s?.cwd ? this.cwds.get(s.cwd) : null;
     return h_flex().id(`week-plan-${i}`).flex_none().gap(10).items_start().px(8).py(6).rounded(6).bg(t.raised)
-      .child(div().flex_none().w(18).font_family(MONO).text_size(12).text_color(t.dim).child(`${i + 1}.`))
+      .child(div().id(`week-plan-check-${i}`).flex_none().mt(1).size(16).rounded(4).border_1().cursor_pointer()
+        .flex().items_center().justify_center().text_size(11).font_bold()
+        .when(checked, (e) => e.bg(t.accent).border_color(t.accent).text_color(t.background).child("✓"))
+        .when(!checked, (e) => e.border_color(t.dim).hover((st) => st.border_color(t.foreground)))
+        .when(!this.done, (e) => e.opacity(0.4))
+        .on_click((_e, cx) => { this.togglePlan(p.action, cx); cx.notify(); }))
       .child(v_flex().flex_1().min_w(0).gap(4)
         .child(div().text_size(13).child(this.md(`week-plan-text-${i}`, p.action)))
         .when(Boolean(p.task_key), (e) => e.child(div().id(`week-plan-key-${i}`).font_family(MONO).text_size(11.5).text_color(t.muted)
@@ -502,8 +563,9 @@ export default class Weekly extends View {
     }
     return page
       .child(h_flex().flex_1().min_h(0).gap(24).items_start()
-        .child(picked ? this.detail(t, picked.task, this.colorOf(t, picked)) : this.summaryPane(t, d))
-        .child(v_flex().flex_1().min_w(0).h_full().min_h(0).gap(20)
+        .child(column(3).child(picked ? this.detail(t, picked.task, this.colorOf(t, picked)) : this.summaryPane(t, d)))
+        .child(column(3).child(this.planPane(t, d)))
+        .child(column(4).gap(20)
           .child(this.taskList(t, rows))
           .child(this.perDay(t, d, rows))));
   }

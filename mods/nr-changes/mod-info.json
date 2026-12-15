@@ -3,7 +3,8 @@
   "replaces": "changes",
   "lib": [
     "editor.js",
-    "exec-tool.js"
+    "exec-tool.js",
+    "pane-folder.js"
   ],
   "programs": [
     "git"

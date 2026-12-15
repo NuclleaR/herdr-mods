@@ -93,8 +93,11 @@ is treated as missing; `tasks`, `sessions`, `mrs`, `days` that are not lists are
 - `status` is one of `merged`, `mr_open`, `no_mr` (anything else counts as `no_mr`).
 - Key `other` is the bucket for work without a ticket or branch; it is drawn last and dimmed.
 - `resume_session_id` is one of the task's own sessions; without it Resume takes the session
-  with the latest `last_at`. Resume runs `claude --resume <id>` in the session's `cwd`, and
-  only when that folder still exists.
+  with the latest `last_at`. Resume shows the open Herdr space in the session's `cwd`
+  (shown only when that folder still exists).
+- The view keeps the plan items the user checked in `~/.cache/herdr-weekly/<from>_<to>.done.json`
+  (a JSON array of `plan[].action` texts). The script must not write that file; it may read it,
+  for example to leave done items out of the next week's plan.
 - Task keys and `session_ids` stay the same between a `pending` answer and the final one.
 
 ### Analysis (model-written, optional)

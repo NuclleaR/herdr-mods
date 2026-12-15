@@ -8,12 +8,14 @@ import { openSpace, places, spaceOf } from "./wt-spaces.js";
 import { confirmLines, gitAt, must, removeWorktree, worktreeSnapshot } from "./wt-remove.js";
 import { KEY, readSetting } from "./settings.js";
 import { TICK, due } from "./poll.js";
+import { folderOf } from "./pane-folder.js";
 import { MOD, REFRESH, FETCH_TIMEOUT } from "./settings-spec.js";
 
 function focusedCwd() {
   const space = spaces().find((s) => s.active), f = focused();
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
-  return pane?.cwd || f?.cwd || space?.folder || null;
+  const own = pane?.mod ? folderOf(pane.pane) : null;
+  return own?.cwd || pane?.cwd || f?.cwd || space?.folder || null;
 }
 
 const runTool = (tool, args) => execTool(tool, args);

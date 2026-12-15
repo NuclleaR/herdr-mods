@@ -5,6 +5,7 @@
   "lib": [
     "editor.js",
     "exec-tool.js",
+    "pane-folder.js",
     "fuzzy.js",
     "settings.js"
   ],

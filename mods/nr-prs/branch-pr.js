@@ -134,7 +134,7 @@ function group(jobs, keyOf) {
 
 const seconds = (start, end) => {
   const a = Date.parse(start), b = Date.parse(end);
-  return a && b ? Math.round((b - a) / 1000) : null;
+  return a > 0 && b >= a ? Math.round((b - a) / 1000) : null;
 };
 
 export function githubStages(rollup) {
@@ -142,8 +142,16 @@ export function githubStages(rollup) {
     name: c.name ?? c.context, state: checkState(c), seconds: seconds(c.startedAt, c.completedAt),
     url: c.detailsUrl ?? c.targetUrl ?? null, group: c.workflowName || "Other checks",
   }));
-  return group(jobs, (j) => j.group).map((s) => ({ ...s, jobs: s.jobs.map(({ group: _g, ...j }) => j) }));
+  return group(jobs, (j) => j.group).map((s) => {
+    const runs = [...new Set(s.jobs.map((j) => runOf(j.url)).filter(Boolean))].sort((a, b) => Number(a) - Number(b));
+    return {
+      ...s,
+      jobs: s.jobs.map(({ group: _g, ...j }) => ({ ...j, run: runs.length > 1 && runOf(j.url) ? runs.indexOf(runOf(j.url)) + 1 : null })),
+    };
+  });
 }
+
+const runOf = (url) => url?.match(/\/actions\/runs\/(\d+)/)?.[1] ?? null;
 
 const GITLAB_JOB = { success: "ok", failed: "bad", running: "running", pending: "running", created: "running", preparing: "running", waiting_for_resource: "running", skipped: "skipped", manual: "manual", canceled: "other" };
 

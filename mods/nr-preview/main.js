@@ -3,6 +3,7 @@ import { v_flex, h_flex, Editor, EditorState, TextView, InputState, Input } from
 import { props, readTextFile, theme, settings, terminals, panes, focused, run, notify, checking } from "herdr";
 import { openInEditor } from "./editor.js";
 import { execTool } from "./exec-tool.js";
+import { publishFolder } from "./pane-folder.js";
 import {
   candidates, absolute, relative, extension, isMarkdown, lineOf, lineRange, matches, nextMatch, snippet,
 } from "./text.js";
@@ -35,7 +36,40 @@ export default class Viewer extends View {
     }
     if (checking() || !this.p.file) { this.note = "No file"; return; }
     this.named = false;
+    this.wasFocused = true;
     cx.spawn(async (cx) => { await this.load(cx); cx.notify(); });
+    cx.timer.every(300, (cx) => this.onFocus(cx));
+  }
+
+  onFocus(cx) {
+    const own = this.paneId ? panes().find((p) => p.pane === this.paneId) : null;
+    const now = Boolean(own?.focused);
+    const gained = now && !this.wasFocused;
+    this.wasFocused = now;
+    if (!gained || this.p.ref || this.reloading) return;
+    this.reloading = true;
+    cx.spawn(async (cx) => {
+      try { await this.reload(cx); } finally { this.reloading = false; }
+      cx.notify();
+    });
+  }
+
+  async reload(cx) {
+    if (!this.path) { this.missing = null; await this.load(cx); return; }
+    let text = null;
+    try { text = await readTextFile(this.path, { on: this.p.on }); } catch { text = null; }
+    if (text === null || text.includes("\0")) return;
+    this.cut = text.length > MOST;
+    const next = this.cut ? text.slice(0, MOST) : text;
+    if (next === this.text) return;
+    this.text = next;
+    if (this.code) {
+      const r = this.code.selected_range();
+      this.code.set_value(next);
+      const at = Math.min(r.start, next.length);
+      this.code.set_selected_range({ start: at, end: Math.min(Math.max(r.end, at), next.length) });
+    }
+    this.search();
   }
 
   namePane() {
@@ -44,6 +78,8 @@ export default class Viewer extends View {
     const pane = panes().find((p) => p.pane === (props()?.pane ?? f?.pane) && p.mod === "nr-preview");
     if (!pane) return;
     this.named = true;
+    this.paneId = pane.pane;
+    publishFolder(pane.pane, this.p.cwd || this.path.slice(0, this.path.lastIndexOf("/")) || null, this.p.on ?? null);
     if (pane.name) return;
     try { run("pane.rename", { pane: pane.pane, name: relative(this.path, this.p.cwd) }); } catch {}
   }

@@ -3,6 +3,7 @@
   "title": "Search",
   "lib": [
     "exec-tool.js",
+    "pane-folder.js",
     "settings.js"
   ],
   "programs": [

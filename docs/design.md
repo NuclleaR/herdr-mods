@@ -18,7 +18,13 @@ Not published on herdr.dev (no `herdr-mod` topic).
 - Repo `NuclleaR/herdr-mods`, public, at `~/dev/herdr-mods`.
 - Prefix `nr-` for every mod, the built clones, the layout, the links file and
   the `shared()` keys (`nr.repo`, `nr.git`, `nr.just`, `nr.panels`, `nr.switches`,
-  `nr.settings`, `nr.just.pins`, `nr.prs.mergeMethod`, `nr.mrs`, `nr.board`, `nr.weekly`).
+  `nr.settings`, `nr.just.pins`, `nr.prs.mergeMethod`, `nr.mrs`, `nr.board`, `nr.weekly`,
+  `nr.pane-folders`).
+- A mod pane has no folder of its own in `panes()`, and Herdr does not show one
+  mod another's props. So `nr-preview` writes its folder and machine per pane to
+  `shared("nr.pane-folders")` (`lib/pane-folder.js`), and every mod that acts on
+  "the focused folder" (search, quick-open, branches, changes, prs, board,
+  worktrees, vscode) reads it first when a mod pane has the focus.
 - CLI named `hm` (short to type).
 - Tools run with the PATH a terminal has, not Herdr's plain one: many live in
   mise, `~/.cargo/bin` or `~/.local/bin`. `lib/exec-tool.js` runs a tool

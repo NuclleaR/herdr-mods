@@ -2,8 +2,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   WEEKLY, weekOf, shiftWeek, weekKey, isCurrent, normalize, taskStats, resumeSession, taskDays, ranked, headline, hasPerDay, plainInline, withResumeLinks, resumeIdOf, analysisNote, scriptArgs,
-  hm, cacheGet, cachePut, needsFetch, stamp, pollPending,
+  hm, cacheGet, cachePut, needsFetch, stamp, pollPending, doneFile, parseDone,
 } from "./week.js";
+
+test("doneFile / parseDone: the week's file of checked plan actions", () => {
+  assert.equal(doneFile({ from: "2026-12-07", to: "2026-12-13" }), "2026-12-07_2026-12-13.done.json");
+  assert.deepEqual([...parseDone('["Merge !1", 2, "Fix CI"]')], ["Merge !1", "Fix CI"]);
+  assert.deepEqual([...parseDone("")], []);
+  assert.deepEqual([...parseDone("{oops")], []);
+  assert.deepEqual([...parseDone('{"a": 1}')], []);
+});
 
 const sample = () => ({
   version: 1,

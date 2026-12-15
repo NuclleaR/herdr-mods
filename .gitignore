@@ -23,6 +23,7 @@ mods/*/wt-forge.js
 mods/*/wt-spaces.js
 mods/*/wt-remove.js
 mods/*/main-stack.js
+mods/*/pane-folder.js
 
 # scripts/package.sh output
 dist/

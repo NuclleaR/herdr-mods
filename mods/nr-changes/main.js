@@ -3,6 +3,7 @@ import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list } from "gp
 import { spaces, panes, focused, readTextFile, watchFolder, theme, settings, window, checking, notify, props } from "herdr";
 import { openInEditor } from "./editor.js";
 import { execTool as exec } from "./exec-tool.js";
+import { folderOf } from "./pane-folder.js";
 
 const scans = globalThis[Symbol.for("herdr.repoStatus.v2")] ??= new Map();
 
@@ -49,9 +50,14 @@ async function repoStatus(root, on, { after, visiting, urgent, allowInactive }, 
 let last = null;
 function location() {
   const space = spaces().find((s) => s.active), f = focused();
-  if (f?.pane && !f.terminal && last && last.space === space?.id) return last;
   const pane = f?.pane ? panes().find(p => p.pane === f.pane) : null;
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
+  const own = pane?.mod ? folderOf(pane.pane) : null;
+  if (own?.cwd) {
+    last = { cwd: own.cwd, on: own.on ?? on, space: space?.id };
+    return last;
+  }
+  if (f?.pane && !f.terminal && last && last.space === space?.id) return last;
   last = { cwd: pane?.cwd || f?.cwd || space?.folder, on, space: space?.id };
   return last;
 }

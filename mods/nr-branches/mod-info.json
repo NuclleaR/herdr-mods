@@ -3,6 +3,7 @@
   "title": "Branches",
   "lib": [
     "exec-tool.js",
+    "pane-folder.js",
     "fuzzy.js",
     "worktree.js",
     "settings.js"

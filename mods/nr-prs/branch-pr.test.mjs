@@ -118,11 +118,23 @@ test("githubStages: grouped by workflow in order; skipped counts as passed", () 
     { name: "docs", workflowName: "Docs", status: "COMPLETED", conclusion: "SKIPPED" },
   ];
   assert.deepEqual(githubStages(rollup), [
-    { name: "CI", state: "bad", jobs: [{ name: "lint", state: "ok", seconds: 65, url: "d1" }, { name: "test", state: "bad", seconds: null, url: "d3" }] },
-    { name: "Other checks", state: "running", jobs: [{ name: "ci/deploy", state: "running", seconds: null, url: "d2" }] },
-    { name: "Docs", state: "skipped", jobs: [{ name: "docs", state: "skipped", seconds: null, url: null }] },
+    { name: "CI", state: "bad", jobs: [{ name: "lint", state: "ok", seconds: 65, url: "d1", run: null }, { name: "test", state: "bad", seconds: null, url: "d3", run: null }] },
+    { name: "Other checks", state: "running", jobs: [{ name: "ci/deploy", state: "running", seconds: null, url: "d2", run: null }] },
+    { name: "Docs", state: "skipped", jobs: [{ name: "docs", state: "skipped", seconds: null, url: null, run: null }] },
   ]);
   assert.deepEqual(githubStages(null), []);
+  const unfinished = githubStages([
+    { name: "check", workflowName: "CI", status: "IN_PROGRESS", startedAt: "2026-12-01T10:00:00Z", completedAt: "0001-01-01T00:00:00Z" },
+    { name: "integration", workflowName: "CI", status: "QUEUED", startedAt: "2026-12-01T10:00:01Z", completedAt: "2026-12-01T10:00:00Z" },
+  ]);
+  assert.deepEqual(unfinished[0].jobs.map((j) => j.seconds), [null, null]);
+  const url = (run) => `https://github.com/o/r/actions/runs/${run}/job/1`;
+  const twice = githubStages([
+    { name: "check", workflowName: "CI", status: "COMPLETED", conclusion: "SUCCESS", detailsUrl: url(20) },
+    { name: "check", workflowName: "CI", status: "COMPLETED", conclusion: "SUCCESS", detailsUrl: url(9) },
+    { name: "lint", workflowName: "Lint", status: "COMPLETED", conclusion: "SUCCESS", detailsUrl: url(5) },
+  ]);
+  assert.deepEqual(twice.map((s) => s.jobs.map((j) => j.run)), [[2, 1], [null]]);
   assert.equal(githubCi([{ conclusion: "SUCCESS" }, { conclusion: "SKIPPED" }]), "ok");
 });
 
