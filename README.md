@@ -42,7 +42,7 @@ to Herdr's usual opener.
 
 | mod | what it does | needs |
 |---|---|---|
-| `preview` | Ctrl+click a file path in a terminal: it opens read-only in a new tab, Markdown as a document; find, copy, send the selection to the agent; ⇥ Split right moves it beside the clicked terminal, at the selected line, and closes the tab (Herdr gives link handlers Ctrl+click only, so there is no Ctrl+Shift+click). Focusing the tab reads the file from disk again, keeping the cursor | |
+| `preview` | Ctrl+click a file path in a terminal: it opens read-only in a new tab, Markdown as a document; find, copy, send the selection to the agent; ⇥ Split right moves it beside the clicked terminal, at the selected line, and closes the tab (Herdr gives link handlers Ctrl+click only, so there is no Ctrl+Shift+click). VS Code opens the file at the cursor's line in its folder (`code --remote ssh-remote+<machine>` for a remote one). Focusing the tab reads the file from disk again, keeping the cursor | |
 | `tasks` | Side panel with the task list of the agent in the focused terminal (`doc/<task>/TODO*.md` or SpecKit's `specs/<feature>/tasks.md`), grouped by heading with progress; see below | `jq` and `hc` where the agents run, for Set up |
 | `timeline` | Side panel with your prompts in the Claude Code session of the focused terminal, newest first (number, time, `working`/`done`); a click opens the prompt's card with the whole prompt and the agent's reply as selectable Markdown, Esc closes it. Finds the session by itself, no hook; reads only what the transcript gained | `jq` and `hc` where the agent runs |
 | `context` | Side panel for the Claude Code session in the focused terminal. **Context**: `32% used`, `318.5K / 1M`, a bar and one row per category (Messages, System tools, Memory files, Skills, …), with the memory files, agents and MCP servers listed. **Limits**: the claude.ai 5-hour and weekly limits with the time to reset, when [claude-hud](https://github.com/NuclleaR/claude-hud) is the status line (it saves them in `~/.cache/claude-hud/limits.json`). **Extensions**: Skills, Plugins and MCP tabs; each plugin and skill shows its estimated always-on cost (`≈`), highest first; plugins are the ones this session loads (user, plus the project's and local installs for its folder); a plugin's switch enables or disables it in its own scope (`claude plugin … --scope user|project|local`), ↑ updates it when its marketplace has another version, your own or the project's skill has a switch that turns it off in this project (`skillOverrides` in `.claude/settings.local.json`, as `/skills` does); a plugin's skills go only with the plugin; MCP servers are only listed. After a change ↻ Reload clears the session's prompt line and sends `/reload-plugins` and/or `/reload-skills`; see below | `jq`, `hc` and `claude` where the agent runs |
@@ -53,7 +53,7 @@ to Herdr's usual opener.
 | `changes` | Herdr's Changes panel plus, on hover, stage `+`, unstage `−` and discard `↺` (confirmed in the row); `?` marks untracked files; Commit takes what is staged and every tracked change, never untracked files; an Edit button over the diff opens the file in your text editor in a new tab | `git` |
 | `vscode` | Tab-bar button: open the focused folder in VS Code (Remote-SSH for remote spaces) | `code` |
 | `links` | Ctrl+click a link in a terminal: it opens in the browser `nr-links.json` names for its host; a Links tab-bar button and "Edit link rules" in the command palette open that file | |
-| `prs` | Side panel for GitLab MRs / GitHub PRs. **Branch** (first, the default): the MR/PR of the focused terminal's branch with Overview (reviewers, description), Comments (author filter, unresolved toggle; Send to agent pastes a comment into the terminal without Enter, through the clipboard) and Checks grouped by stage (when a GitHub workflow ran more than once on the commit, each job shows `run #n`, oldest run first); Merge (two clicks) when GitLab or GitHub says it can be merged and you may merge it; on GitHub ▾ picks the method (merge commit, squash, rebase), kept per repo, and the branch is deleted on the remote after the merge. **Mine**: your open MRs/PRs; ↗ opens one in the browser `nr-links.json` picks. ▦ opens the MR board | `glab` or `gh` |
+| `prs` | Side panel for GitLab MRs / GitHub PRs. **Branch** (first, the default): the MR/PR of the focused terminal's branch with Overview (reviewers, description), Comments (author filter, unresolved toggle; Send to agent pastes a comment into the terminal without Enter, through the clipboard) and Checks grouped by stage (when a GitHub workflow ran more than once on the commit, each job shows `run #n`, oldest run first); labels under the title, ✕ removes one, + Label adds one of the repo's labels (filtered as you type); on GitLab ▶ Run pipeline starts a new pipeline for the MR, and Checks has one icon button per job, as GitLab does: ▶ starts a manual or scheduled job, ■ stops a waiting or running one, ↻ retries a finished one, at one click (GitHub Actions: only ↻, it cannot start or stop a single job) and ■ Stop pipeline while the MR's pipeline is running or waiting (click twice within 3 s: it cancels the pipeline); Merge (two clicks) when GitLab or GitHub says it can be merged and you may merge it; on GitHub ▾ picks the method (merge commit, squash, rebase), kept per repo, and the branch is deleted on the remote after the merge. **Mine**: your open MRs/PRs; ↗ opens one in the browser `nr-links.json` picks. ▦ opens the MR board | `glab` or `gh` |
 | `board` | Project board for the shown space's repo: your open MRs/PRs and the repo's worktrees without one, as cards in columns. Columns come from rules set per repo with ⚙ (the first matching rule wins: label, approved, draft, CI, MR or worktree); the default is In work, Ready, Open question, Approved. The board takes the terminals' place, one for the whole window: Board in the tab bar, Alt+B (Mod settings), ▦ in PRs or the palette's "Project board" show it, and Board, Alt+B or a click on a tab show the terminals again. It follows the shown space's repo, so switching between a repo's worktrees keeps it. A search field finds cards by title or branch; All · MRs · Worktrees keeps one kind. It is called "Project board"; ⚙ gives each repo its own name. Each column has a colour (⚙). "→ Ready" on a card moves it by changing its labels; the board never creates a label. A card that has sat in its column longer than "Stale after" days turns red. An approved MR the forge can merge has Merge (two clicks; on GitHub ▾ picks the method, shared with PRs). A worktree whose branch was merged has Remove worktree, which does what Delete in Worktrees does; one with commits after the merge offers Create MR ↗ instead. Open space, ↗ for an MR. A strip at the bottom counts the cards per column and the stale ones | `glab` or `gh`, `git` |
 | `weekly` | What you did in a week, in its own tab (Weekly in the tab bar, switch it on in Panels, or "Weekly" in the palette; when the space has the tab already, they show it): a one-screen infographic (the week in two sentences, agent time by task, per-day columns stacked by task) with the model's analysis in three columns: the week's summary, the Monday plan as a checklist (marks kept on the machine in `~/.cache/herdr-weekly/<from>_<to>.done.json`), and the tasks with each task's next step in the task list, and what was done, its sessions and MRs when you pick a task. Resume shows the open space in the session's folder (its folder, or a pane there), or says no space is open (hidden when the worktree is gone). ‹ › or ← → change the week. The data comes from `~/.local/bin/herdr-weekly --from … --to …` on the shown space's machine, which prints JSON (format, for the agent writing the script: `docs/weekly-data.md`). Install puts a stub there that prints sample data; Reinstall replaces the script and keeps the old one as `herdr-weekly.bak-<time>` | `python3` on the machine |
 | `worktrees` | Side panel with the git worktrees of the focused repo | `git` |
@@ -107,7 +107,10 @@ Herdr's `keys.json` at once; a key something else already uses is refused and
 the dialog says by what. `hm` keeps the changed key when it installs the mod
 again and unbinds it on `hm rm`.
 
-In every interval 0 turns the timer off. Tasks and Timeline do not refresh
+In every interval 0 turns the timer off. Without a timer, a panel hidden because
+its folder had no justfile, remote or git repo (Just, MRs / PRs, Worktrees) is
+looked for again when the file appears in a local folder, and when you come back
+to the folder or switch the panel on. Tasks and Timeline do not refresh
 while their panel is hidden (unless you set it), and refresh at once when you
 open it, over the list they already show, even with both timers off.
 
@@ -128,7 +131,13 @@ settings fixes it.
 
 ## Which task the Tasks panel shows
 
-The panel follows the focused terminal. Its task is, first, the task list the
+The panel follows the focused terminal. In a SpecKit project (a `.specify`
+folder here or above) its task is SpecKit's current feature, the
+`feature_directory` in `.specify/feature.json`: no hook needed, however the
+agent writes the file, and a new feature shows at the next refresh. There is one
+current feature per working copy, so agents in the same folder show the same
+one. A `doc/<task>/TODO*.md` or a superpowers plan the session wrote last still
+wins. Otherwise its task is, first, the task list the
 Claude Code session in it last wrote or edited (`doc/<task>/TODO*.md`,
 `specs/<feature>/tasks.md` from SpecKit, or a superpowers plan
 `docs/superpowers/plans/<name>.md`, shown alone and grouped by its
@@ -143,7 +152,7 @@ their own task. The files are read on the agent's machine every 3 seconds
 while the panel is open, not while it is hidden, and at once when you open it
 (Mod settings changes both).
 
-The first rule needs a hook on each machine where agents run: **Set up** in the
+The rule about what the session wrote needs a hook on each machine where agents run: **Set up** in the
 panel writes `~/.claude/hooks/nr-task.sh` there and adds it to
 `~/.claude/settings.json` (`SessionStart`, and `PostToolUse` on
 Write/Edit/MultiEdit), keeping the hooks already there. After that the panel

@@ -365,7 +365,7 @@ build_tabs() {
     jq --arg v "$version" '.cloned_from = {name: "sheet-tabs", version: $v}' "$out/mod.json" > "$out/mod.json.new"
     mv "$out/mod.json.new" "$out/mod.json"
 
-    cp "$patches"/*.js "$(src)/lib/switches.js" "$(src)/lib/exec-tool.js" "$(src)/lib/settings.js" "$(src)/lib/main-stack.js" "$out/"
+    cp "$patches"/*.js "$(src)/lib/switches.js" "$(src)/lib/exec-tool.js" "$(src)/lib/settings.js" "$(src)/lib/main-stack.js" "$(src)/lib/pane-folder.js" "$out/"
     gen_module <<< "$mods" > "$out/buttons.js"
     while IFS=$'\t' read -r name icon; do
         cp "$(src)/mods/$name/$icon" "$out/"

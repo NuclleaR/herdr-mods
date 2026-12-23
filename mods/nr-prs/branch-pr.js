@@ -20,6 +20,7 @@ export function githubOverview(pr, repo = null) {
     number: pr.number, title: pr.title, url: pr.url, state, author: pr.author?.login ?? "",
     head: pr.headRefName, base: pr.baseRefName, body: cleanBody(pr.body),
     ci: githubCi(pr.statusCheckRollup),
+    labels: (pr.labels ?? []).map((l) => l.name),
     reviewers: [...reviewers].map(([name, state]) => ({ name, state })),
     merge: githubMerge(pr, state, repo),
   };
@@ -41,11 +42,18 @@ export function gitlabOverview(mr, approvals) {
     number: mr.iid, title: mr.title, url: mr.web_url, state, author: mr.author?.username ?? "",
     head: mr.source_branch, base: mr.target_branch, body: cleanBody(mr.description),
     ci: pipeline ? GITLAB_CI[pipeline] ?? "other" : null,
+    labels: mr.labels ?? [],
     reviewers,
     merge: state === "open" && mr.detailed_merge_status === "mergeable" && mr.user?.can_merge === true
       ? { squash: Boolean(mr.squash), removeBranch: Boolean(mr.force_remove_source_branch) }
       : null,
   };
+}
+
+export function labelChoices(all, have, query) {
+  const on = new Set(have.map((n) => n.toLowerCase()));
+  const q = query.trim().toLowerCase();
+  return all.filter((l) => !on.has(l.name.toLowerCase()) && (!q || l.name.toLowerCase().includes(q)));
 }
 
 export function cleanBody(text) {
@@ -140,7 +148,7 @@ const seconds = (start, end) => {
 export function githubStages(rollup) {
   const jobs = (rollup ?? []).map((c) => ({
     name: c.name ?? c.context, state: checkState(c), seconds: seconds(c.startedAt, c.completedAt),
-    url: c.detailsUrl ?? c.targetUrl ?? null, group: c.workflowName || "Other checks",
+    url: c.detailsUrl ?? c.targetUrl ?? null, action: githubAction(c), group: c.workflowName || "Other checks",
   }));
   return group(jobs, (j) => j.group).map((s) => {
     const runs = [...new Set(s.jobs.map((j) => runOf(j.url)).filter(Boolean))].sort((a, b) => Number(a) - Number(b));
@@ -153,6 +161,17 @@ export function githubStages(rollup) {
 
 const runOf = (url) => url?.match(/\/actions\/runs\/(\d+)/)?.[1] ?? null;
 
+function githubAction(check) {
+  const id = /\/actions\/runs\/\d+\/job\/(\d+)/.exec(check.detailsUrl ?? "")?.[1];
+  return id && check.status === "COMPLETED" && check.conclusion !== "SKIPPED" ? { kind: "retry", id } : null;
+}
+
+const GITLAB_ACTION = {
+  manual: "play", scheduled: "play",
+  created: "cancel", waiting_for_resource: "cancel", preparing: "cancel", pending: "cancel", running: "cancel",
+  success: "retry", failed: "retry", canceled: "retry",
+};
+
 const GITLAB_JOB = { success: "ok", failed: "bad", running: "running", pending: "running", created: "running", preparing: "running", waiting_for_resource: "running", skipped: "skipped", manual: "manual", canceled: "other" };
 
 export function gitlabStages(jobs) {
@@ -160,6 +179,7 @@ export function gitlabStages(jobs) {
     name: j.name, stage: j.stage,
     state: j.status === "failed" && j.allow_failure ? "warn" : GITLAB_JOB[j.status] ?? "other",
     seconds: j.duration == null ? null : Math.round(j.duration), url: j.web_url ?? null,
+    action: GITLAB_ACTION[j.status] ? { kind: GITLAB_ACTION[j.status], id: String(j.id) } : null,
   }));
   return group(list, (j) => j.stage).map((s) => ({ ...s, jobs: s.jobs.map(({ stage: _s, ...j }) => j) }));
 }

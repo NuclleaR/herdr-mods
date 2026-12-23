@@ -1,4 +1,5 @@
 import { checking, exec, setShared, shared } from "herdr";
+import { askAgain } from "./ask-again.js";
 import { location } from "./repo-space.js";
 import { KEY, readSetting } from "./settings.js";
 
@@ -13,6 +14,7 @@ while :; do
   dir=\${dir%/*}
 done`;
 
+const missingAgain = askAgain("just", /\/\.?justfile$/i);
 const answers = new Map();
 let published;
 
@@ -29,7 +31,8 @@ export function justSpace(cx) {
   const key = JSON.stringify([cwd, on]);
   const known = answers.get(key);
   const again = readSetting(shared(KEY), "nr-just", JUSTFILE_CHECK) * 1000;
-  if (!known || (!known.asking && again > 0 && Date.now() - known.at > again)) {
+  const retry = missingAgain(cx, key, { cwd, on }, known?.asking === false && !known.just);
+  if (!known || (!known.asking && (retry || (again > 0 && Date.now() - known.at > again)))) {
     answers.set(key, { just: known?.just, at: known?.at ?? 0, asking: true });
     cx.spawn(async (cx) => {
       try {

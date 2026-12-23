@@ -208,6 +208,15 @@ export default class Viewer extends View {
     }).catch((error) => notify({ title: "Could not open the editor", body: `${error}`, level: "error" }));
   }
 
+  vscode() {
+    const r = !this.doc && this.code ? this.code.selected_range() : null;
+    const at = `${this.path}${r ? `:${lineOf(this.text, r.start)}` : ""}`;
+    const args = [...(this.p.on ? ["--remote", `ssh-remote+${this.p.on}`] : []), ...(this.p.cwd ? [this.p.cwd] : []), "--goto", at];
+    execTool("code", args)
+      .then((res) => { if (res.code !== 0) notify({ title: "VS Code could not open the file", body: res.stderr.trim() || at, level: "error" }); })
+      .catch((error) => notify({ title: "Could not start VS Code", body: `${error}`, level: "error" }));
+  }
+
   search(cx) {
     this.found = this.text === null ? [] : matches(this.text, this.find.value());
     const from = !this.doc && this.code ? this.code.selected_range().start : 0;
@@ -273,7 +282,8 @@ export default class Viewer extends View {
           .child(this.button("viewer-copy", this.copied ? "Copied" : "Copy", (cx) => this.copy(cx), t))
           .when(alive, (e) => e.child(this.button("viewer-agent", "→ Agent", (cx) => this.toAgent(cx), t)))
           .when(Boolean(this.splitTarget()), (e) => e.child(this.button("viewer-split", "⇥ Split right", () => this.splitRight(), t)))
-          .when(!this.p.ref, (e) => e.child(this.button("viewer-edit", "Edit", () => this.edit(), t)))))
+          .when(!this.p.ref, (e) => e.child(this.button("viewer-edit", "Edit", () => this.edit(), t)))
+          .when(!this.p.ref, (e) => e.child(this.button("viewer-vscode", "VS Code", () => this.vscode(), t)))))
       .child(this.body(t));
   }
 }

@@ -1,9 +1,9 @@
 import { View, div, svg } from "gpui-kit";
-import { h_flex, v_flex, TextView } from "gpui-base";
+import { h_flex, v_flex, TextView, InputState, Input } from "gpui-base";
 import { checking, focused, notify, panes, props, run, settings, setShared, shared, spaces, theme } from "herdr";
 import {
   githubOverview, gitlabOverview, githubThreads, gitlabThreads, unresolved,
-  summary, githubStages, gitlabStages, agentText, threadsText, ago, duration, MERGE_METHODS, pickMethod,
+  summary, githubStages, gitlabStages, agentText, threadsText, ago, duration, MERGE_METHODS, pickMethod, labelChoices,
 } from "./branch-pr.js";
 import { MERGE_METHOD } from "./merge-methods.js";
 import { mergeRequest } from "./merge.js";
@@ -15,7 +15,7 @@ import { openUrl } from "./open-link.js";
 import { KEY, readSetting } from "./settings.js";
 import { TICK, due } from "./poll.js";
 import { CACHE_REFRESH, MRS, cachedList, storeList } from "./mr-cache.js";
-import { FORGES, fetchItems } from "./mr-list.js";
+import { FORGES, fetchItems, textOn } from "./mr-list.js";
 
 function focusedPlace() {
   const space = spaces().find((s) => s.active), f = focused();
@@ -40,10 +40,11 @@ async function fetchBranch(repo, place) {
   const hostArgs = repo.host ? ["--hostname", repo.host] : [];
   if (repo.forge === "github") {
     const name = repo.host ? `${repo.host}/${repo.path}` : repo.path;
-    const [view, repoInfo] = await Promise.all([
+    const [view, repoInfo, labels] = await Promise.all([
       runTool("gh", ["pr", "view", branch, "--repo", name, "--json",
-        "number,title,url,state,isDraft,body,author,headRefName,baseRefName,statusCheckRollup,latestReviews,reviewRequests,reviews,mergeable,mergeStateStatus,isCrossRepository"]),
+        "number,title,url,state,isDraft,body,author,headRefName,baseRefName,statusCheckRollup,latestReviews,reviewRequests,reviews,mergeable,mergeStateStatus,isCrossRepository,labels"]),
       json("gh", ["repo", "view", name, "--json", "viewerPermission,mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed"]).catch(() => null),
+      json("gh", ["label", "list", "--repo", name, "--limit", "500", "--json", "name,color"]).catch(() => []),
     ]);
     if (view.code !== 0) {
       if (/no pull requests? found/i.test(view.stderr)) return { branch, pr: null };
@@ -58,7 +59,8 @@ async function fetchBranch(repo, place) {
       "-f", `owner=${owner}`, "-f", `name=${rest.join("/")}`, "-F", `number=${pr.number}`]);
     return {
       branch, pr: githubOverview({ ...pr, commitCount: data.data?.repository?.pullRequest?.commits?.totalCount }, repoInfo), items: githubThreads(data, pr.reviews), stages: githubStages(pr.statusCheckRollup),
-      target: { forge: "github", repoPath: repo.path, hostArgs },
+      target: { forge: "github", repoPath: repo.path, repoName: name, hostArgs },
+      labels: labels.map((l) => ({ name: l.name, color: `#${l.color}` })),
     };
   }
   const project = `projects/${encodeURIComponent(repo.path)}`;
@@ -67,21 +69,28 @@ async function fetchBranch(repo, place) {
   const found = list.find((m) => m.state === "opened") ?? list[0];
   if (!found) return { branch, pr: null };
   const base = `${project}/merge_requests/${found.iid}`;
-  const [mr, approvals, discussions] = await Promise.all([
+  const [mr, approvals, discussions, labels] = await Promise.all([
     json("glab", ["api", ...hostArgs, base]),
     json("glab", ["api", ...hostArgs, `${base}/approvals`]).catch(() => null),
     json("glab", ["api", ...hostArgs, `${base}/discussions?per_page=100`]),
+    json("glab", ["api", ...hostArgs, `${project}/labels?per_page=100`]).catch(() => []),
   ]);
   const jobs = mr.head_pipeline?.id
     ? await json("glab", ["api", ...hostArgs, `${project}/pipelines/${mr.head_pipeline.id}/jobs?per_page=100`]).catch(() => [])
     : [];
   return {
     branch, pr: gitlabOverview(mr, approvals), items: gitlabThreads(discussions, mr.web_url), stages: gitlabStages(jobs),
-    target: { forge: "gitlab", project, iid: mr.iid, hostArgs },
+    target: { forge: "gitlab", project, iid: mr.iid, hostArgs, pipeline: mr.head_pipeline ? { id: mr.head_pipeline.id, status: mr.head_pipeline.status } : null },
+    labels: labels.map((l) => ({ name: l.name, color: l.color })),
   };
 }
 
 const CHECK_ICON = { ok: "✅", bad: "❌", warn: "🟠", running: "⏳", skipped: "⏩", manual: "🔧", other: "🔘" };
+const JOB_ACTION = {
+  play: { icon: "▶", label: "Start", done: "Started" },
+  cancel: { icon: "■", label: "Stop", done: "Stopped" },
+  retry: { icon: "↻", label: "Retry", done: "Retried" },
+};
 const REVIEWER = {
   approved: ["✅", "Approved"], changes: ["❌", "Changes requested"], requested: ["⏳", "Review requested"], commented: ["💬", "Commented"],
 };
@@ -91,7 +100,8 @@ const selectable = (id, text) =>
 const jobText = (stage, job) =>
   `CI job ${job.name} (stage ${stage.name}) is ${job.state === "bad" ? "failing" : job.state}${job.url ? `: ${job.url}` : ""}`;
 
-const STATE_TEXT = { open: "Open", draft: "Draft", merged: "✅ Merged", closed: "Closed" };
+const ACTIVE_PIPELINE = new Set(["created", "waiting_for_resource", "preparing", "pending", "running", "scheduled"]);
+const STATE_TEXT ={ open: "Open", draft: "Draft", merged: "✅ Merged", closed: "Closed" };
 const STATE_COLOR = { open: (t) => t.ansi2, draft: (t) => t.muted, merged: (t) => t.ansi5, closed: (t) => t.ansi1 };
 
 export default class MyPrs extends View {
@@ -106,6 +116,9 @@ export default class MyPrs extends View {
     this.branchRequest = 0;
     this.fold = new Set();
     this.branchCache = new Map();
+    this.acted = new Set();
+    this.labelFilter = InputState.new({ placeholder: "Filter labels" });
+    this.labelFilter.on("change", (_e, cx) => cx.notify());
     if (checking()) return;
     this.last = Date.now();
     cx.timer.every(TICK, (cx) => {
@@ -240,6 +253,137 @@ export default class MyPrs extends View {
     });
   }
 
+  editLabels(d, { add = [], remove = [] }, cx) {
+    const { forge, project, iid, repoName, hostArgs } = d.target;
+    d.pr.labels = [...(d.pr.labels ?? []).filter((n) => !remove.includes(n)), ...add];
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        const args = forge === "gitlab"
+          ? ["glab", ["api", ...hostArgs, "-X", "PUT", `${project}/merge_requests/${iid}`, "-f", `add_labels=${add.join(",")}`, "-f", `remove_labels=${remove.join(",")}`]]
+          : ["gh", ["pr", "edit", String(d.pr.number), "--repo", repoName, ...add.flatMap((n) => ["--add-label", n]), ...remove.flatMap((n) => ["--remove-label", n])]];
+        const r = await runTool(...args);
+        if (r.code !== 0) throw new Error(r.stderr.trim() || `${args[0]} exited with ${r.code}`);
+      } catch (error) {
+        notify({ title: "Could not change the labels", body: error.message ?? `${error}`, level: "error" });
+      }
+      this.refreshBranch(cx);
+    });
+  }
+
+  runPipeline(d, cx) {
+    if (this.pipelineStarting) return;
+    this.pipelineStarting = true;
+    cx.notify();
+    const { project, iid, hostArgs } = d.target;
+    cx.spawn(async (cx) => {
+      try {
+        const r = await runTool("glab", ["api", ...hostArgs, "-X", "POST", `${project}/merge_requests/${iid}/pipelines`]);
+        if (r.code !== 0) throw new Error(r.stderr.trim() || `glab exited with ${r.code}`);
+        const id = JSON.parse(r.stdout).id;
+        notify({ title: `Pipeline ${id ? `#${id} ` : ""}started`, body: `!${iid} ${d.pr.title}` });
+      } catch (error) {
+        notify({ title: `Could not run a pipeline for !${iid}`, body: error.message ?? `${error}`, level: "error" });
+      }
+      this.pipelineStarting = false;
+      this.refreshBranch(cx);
+      cx.notify();
+    });
+  }
+
+  jobAction(d, job, cx) {
+    const { kind, id } = job.action, key = `${kind}:${id}`;
+    if (this.acted.has(key)) return;
+    this.acted.add(key);
+    cx.notify();
+    const { forge, project, repoPath, hostArgs } = d.target;
+    const [tool, path] = forge === "gitlab"
+      ? ["glab", `${project}/jobs/${id}/${kind}`]
+      : ["gh", `repos/${repoPath}/actions/jobs/${id}/rerun`];
+    cx.spawn(async (cx) => {
+      try {
+        const r = await runTool(tool, ["api", ...hostArgs, "-X", "POST", path]);
+        if (r.code !== 0) throw new Error(r.stderr.trim() || `${tool} exited with ${r.code}`);
+        notify({ title: `${JOB_ACTION[kind].done} ${job.name}`, body: d.pr.title });
+      } catch (error) {
+        this.acted.delete(key);
+        notify({ title: `Could not ${JOB_ACTION[kind].label.toLowerCase()} ${job.name}`, body: error.message ?? `${error}`, level: "error" });
+      }
+      this.refreshBranch(cx);
+      cx.notify();
+    });
+  }
+
+  stopPipeline(d, cx) {
+    if (this.stopping) return;
+    const { project, hostArgs, pipeline } = d.target;
+    if (this.stopArmed !== pipeline.id) {
+      this.stopArmed = pipeline.id;
+      cx.notify();
+      cx.timer.after(3000, (cx) => {
+        if (this.stopArmed !== pipeline.id) return;
+        this.stopArmed = null;
+        cx.notify();
+      });
+      return;
+    }
+    this.stopArmed = null;
+    this.stopping = true;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        const r = await runTool("glab", ["api", ...hostArgs, "-X", "POST", `${project}/pipelines/${pipeline.id}/cancel`]);
+        if (r.code !== 0) throw new Error(r.stderr.trim() || `glab exited with ${r.code}`);
+        notify({ title: `Pipeline #${pipeline.id} stopped`, body: `!${d.target.iid} ${d.pr.title}` });
+      } catch (error) {
+        notify({ title: `Could not stop pipeline #${pipeline.id}`, body: error.message ?? `${error}`, level: "error" });
+      }
+      this.stopping = false;
+      this.refreshBranch(cx);
+      cx.notify();
+    });
+  }
+
+  labelsRow(d, t) {
+    const colors = new Map((d.labels ?? []).map((l) => [l.name.toLowerCase(), l.color]));
+    const chip = (name) => {
+      const color = colors.get(name.toLowerCase());
+      const hex = /^#[0-9a-f]{6}$/i.test(color ?? "") ? color : null;
+      return h_flex().id(`label-${name}`).flex_none().h(22).pl(7).pr(3).gap(4).items_center().rounded(5).text_size(11.5)
+        .bg(hex ?? t.raised).text_color(hex ? textOn(hex.slice(1)) : t.foreground)
+        .child(name)
+        .child(div().id(`label-x-${name}`).px(3).rounded(3).cursor_pointer().opacity(0.7).hover((s) => s.opacity(1))
+          .on_click((_e, cx) => this.editLabels(d, { remove: [name] }, cx))
+          .child("✕"));
+    };
+    return h_flex().flex_none().flex_wrap().gap(4).items_center()
+      .children((d.pr.labels ?? []).map(chip))
+      .child(div().id("label-add").flex_none().h(22).px(7).flex().items_center().rounded(5).border_1().border_color(t.border)
+        .cursor_pointer().text_size(11.5).text_color(t.muted).hover((s) => s.text_color(t.foreground).bg(t.hover))
+        .on_click((_e, cx) => {
+          this.labelMenu = !this.labelMenu;
+          if (this.labelMenu) { this.labelFilter.set_value(""); this.labelFilter.focus(); }
+          cx.notify();
+        })
+        .child("+ Label"));
+  }
+
+  labelMenuView(d, t) {
+    const all = d.labels ?? [];
+    const choices = labelChoices(all, d.pr.labels ?? [], this.labelFilter.value());
+    return v_flex().flex_none().p(4).gap(4).rounded(8).border_1().border_color(t.border).bg(t.raised)
+      .child(h_flex().h(28).px(8).items_center().rounded(6).border_1().border_color(t.border).bg(t.background)
+        .child(Input.new(this.labelFilter).flex_1().text_size(12.5)))
+      .child(v_flex().id("label-choices").flex_none().when(choices.length > 8, (e) => e.h(220)).overflow_y_scrollbar()
+        .children(choices.map((l) => h_flex().id(`label-pick-${l.name}`).flex_none().px(8).py(5).gap(8).items_center().rounded(6)
+          .cursor_pointer().hover((s) => s.bg(t.hover))
+          .on_click((_e, cx) => { this.labelMenu = false; this.editLabels(d, { add: [l.name] }, cx); })
+          .child(div().flex_none().size(10).rounded(3).bg(/^#[0-9a-f]{6}$/i.test(l.color ?? "") ? l.color : t.dim))
+          .child(div().flex_1().min_w(0).truncate().text_size(12.5).text_color(t.foreground).child(l.name))))
+        .when(!choices.length, (e) => e.child(div().px(8).py(5).text_size(12).text_color(t.dim)
+          .child(all.length ? "No more labels" : "The repo has no labels"))));
+  }
+
   toggle(key, cx) {
     if (this.fold.has(key)) this.fold.delete(key);
     else this.fold.add(key);
@@ -353,13 +497,18 @@ export default class MyPrs extends View {
               (_e, cx) => this.sendToAgent(agentText(item, n), `send-${i}-${j}`, cx)))))))));
   }
 
-  checksTab(stages, t) {
+  checksTab(stages, t, d) {
+    const stoppable = d.target.forge === "gitlab" && d.target.pipeline && ACTIVE_PIPELINE.has(d.target.pipeline.status);
     return v_flex().flex_none()
-      .when(stages.length > 0, (e) => e.child(h_flex().flex_none().flex_wrap().px(12).py(10).gap(2).items_center().border_b(1).border_color(t.border)
-        .children(stages.flatMap((s, i) => [
-          ...(i ? [div().flex_none().w(8).h(1).bg(t.border)] : []),
-          div().id(`stage-dot-${i}`).flex_none().text_size(14).tooltip(s.name).child(CHECK_ICON[s.state]),
-        ]))))
+      .when(stages.length > 0, (e) => e.child(h_flex().flex_none().px(12).py(10).gap(8).items_center().border_b(1).border_color(t.border)
+        .child(h_flex().flex_1().min_w(0).flex_wrap().gap(2).items_center()
+          .children(stages.flatMap((s, i) => [
+            ...(i ? [div().flex_none().w(8).h(1).bg(t.border)] : []),
+            div().id(`stage-dot-${i}`).flex_none().text_size(14).tooltip(s.name).child(CHECK_ICON[s.state]),
+          ])))
+        .when(Boolean(stoppable), (e) => e.child(this.button(t, "branch-stop-pipeline",
+          this.stopping ? "Stopping…" : this.stopArmed === d.target.pipeline.id ? "Confirm stop" : "■ Stop pipeline",
+          (_e, cx) => this.stopPipeline(d, cx), { danger: this.stopArmed === d.target.pipeline.id })))))
       .children(stages.map((s, i) => {
         const key = `stage-${s.name}`;
         const open = this.fold.has(key);
@@ -376,6 +525,9 @@ export default class MyPrs extends View {
               .child(div().flex_1().min_w(0).text_size(13).child(selectable(`job-name-${i}-${k}`, j.name)))
               .when(Boolean(j.run), (e) => e.child(div().flex_none().text_size(12).text_color(t.dim).child(`run #${j.run}`)))
               .child(div().flex_none().text_size(12).text_color(t.dim).child(duration(j.seconds)))
+              .when(Boolean(j.action), (e) => e.child(this.iconButton(t, `job-action-${i}-${k}`,
+                this.acted.has(`${j.action.kind}:${j.action.id}`) ? "⏳" : JOB_ACTION[j.action.kind].icon,
+                (_e, cx) => this.jobAction(d, j, cx)).tooltip(JOB_ACTION[j.action.kind].label)))
               .child(this.button(t, `job-send-${i}-${k}`, this.copied === `job-send-${i}-${k}` ? "✅ Sent" : "Send to agent",
                 (_e, cx) => this.sendToAgent(jobText(s, j), `job-send-${i}-${k}`, cx)))
               .when(Boolean(j.url), (e) => e.child(this.iconButton(t, `job-open-${i}-${k}`, "↗", () => { openUrl(j.url).catch(() => {}); })))))));
@@ -418,15 +570,22 @@ export default class MyPrs extends View {
             .child(selectable("branch-refs", `${pr.author} · ${pr.head} → ${pr.base}`)))
           .when(Boolean(pr.merge), (e) => e.child(this.mergeButton(d, t))))
         .when(Boolean(pr.merge && this.mergeMenu && d.target.forge === "github"), (e) => e.child(this.mergeMethodMenu(d, t)))
-        .child(h_flex().flex_none().flex_wrap().h(34).px(12).gap(8).items_center().rounded(7).bg(t.raised).text_size(12.5).text_color(t.dim)
+        .child(this.labelsRow(d, t))
+        .when(Boolean(this.labelMenu), (e) => e.child(this.labelMenuView(d, t)))
+        .child(h_flex().flex_none().h(34).pl(12).pr(4).gap(8).items_center().rounded(7).bg(t.raised).text_size(12.5).text_color(t.dim)
           .child("Checks").child(num(sum.checks)).child(dot())
           .child("Reviews").child(num(sum.reviews)).child(dot())
-          .child("Unresolved").child(div().text_color(sum.unresolved ? t.ansi1 : t.ansi2).child(`${sum.unresolved}`))))
+          .child("Unresolved").child(div().text_color(sum.unresolved ? t.ansi1 : t.ansi2).child(`${sum.unresolved}`))
+          .when(d.target.forge === "gitlab" && pr.state !== "merged" && pr.state !== "closed", (e) => e.child(div().flex_1())
+            .child(div().id("branch-run-pipeline").flex_none().h(26).px(8).flex().items_center().rounded(6).cursor_pointer()
+              .text_size(12).text_color(t.foreground).hover((s) => s.bg(t.hover))
+              .on_click((_e, cx) => this.runPipeline(d, cx))
+              .child(this.pipelineStarting ? "Starting…" : "▶ Run pipeline")))))
       .child(h_flex().flex_none().px(12).gap(18).items_end().border_b(1).border_color(t.border)
         .child(subTab("overview", "Overview"))
         .child(subTab("comments", "Comments", d.items.length))
         .child(subTab("checks", `${pr.ci ? `${CHECK_ICON[pr.ci]} ` : ""}Checks`)))
-      .child(sub === "overview" ? this.overviewTab(pr, t) : sub === "comments" ? this.commentsTab(d, t) : this.checksTab(d.stages, t));
+      .child(sub === "overview" ? this.overviewTab(pr, t) : sub === "comments" ? this.commentsTab(d, t) : this.checksTab(d.stages, t, d));
   }
 
   refresh(cx) {

@@ -24,7 +24,8 @@ Not published on herdr.dev (no `herdr-mod` topic).
   mod another's props. So `nr-preview` writes its folder and machine per pane to
   `shared("nr.pane-folders")` (`lib/pane-folder.js`), and every mod that acts on
   "the focused folder" (search, quick-open, branches, changes, prs, board,
-  worktrees, vscode) reads it first when a mod pane has the focus.
+  worktrees, vscode, and nr-tabs' `repo-space.js`, which publishes `nr.repo` and,
+  through `just-space.js`, `nr.just`) reads it first when a mod pane has the focus.
 - CLI named `hm` (short to type).
 - Tools run with the PATH a terminal has, not Herdr's plain one: many live in
   mise, `~/.cargo/bin` or `~/.local/bin`. `lib/exec-tool.js` runs a tool
@@ -62,7 +63,7 @@ Not published on herdr.dev (no `herdr-mod` topic).
 | `nr-branches` | new: Alt+S branch switcher; reuses `nr-prs`' open-branch logic (`lib/worktree.js`) and quick-open's matcher (`lib/fuzzy.js`) |
 | `nr-ports` | new: listening dev servers and containers by space. A server is a runtime process (node, bun, deno, python, ruby, java, php): Claude Code and VS Code also listen from project folders, so the folder alone can't tell. Opened by the machine's address, not a tunnel |
 | `nr-links` | split from `nr-prs`: Ctrl+click link handler, `nr-links.json`, Links button and palette command |
-| `nr-tasks` | new (2026-12-04): the task list of the focused terminal's agent, `doc/<task>/TODO*.md`, SpecKit `specs/<feature>/tasks.md` or (since 2026-12-04) a superpowers plan `docs/superpowers/plans/<name>.md`, that one file grouped by `### Task`; a Claude Code hook (`nr-task.sh`, put on a machine by the panel's Set up) labels the terminal with the list its session wrote (`hc label`), else the branch names the task. Design: `docs/superpowers/specs/2026-12-04-session-tasks-design.md` |
+| `nr-tasks` | new (2026-12-04): the task list of the focused terminal's agent, `doc/<task>/TODO*.md`, SpecKit `specs/<feature>/tasks.md` or (since 2026-12-04) a superpowers plan `docs/superpowers/plans/<name>.md`, that one file grouped by `### Task`; a Claude Code hook (`nr-task.sh`, put on a machine by the panel's Set up) labels the terminal with the list its session wrote (`hc label`), else the branch names the task. Since 2026-12-23 a SpecKit project shows the feature in `.specify/feature.json` (`speckit.js`), before a `specs/` label and the branch. Design: `docs/superpowers/specs/2026-12-04-session-tasks-design.md` |
 | `nr-timeline` | new (2026-12-04): the prompts of the focused terminal's Claude Code session; a click opens a card with the prompt and the agent's reply. The transcript is found from the terminal's foreground pid (`hc get`) and `~/.claude/sessions/<pid>.json`, no hook, and only its new tail is read. It does not scroll the terminal: Claude Code runs on the alternate screen, where Herdr has no history. Design: `docs/superpowers/specs/2026-12-04-timeline-design.md` |
 | `nr-context` | new (2026-12-07): how full the focused terminal's Claude Code context is, by category, as the desktop app's Context popover, and its skills, plugins and MCP servers, as its Extensions popover. The total is the last main-chain `usage` in the transcript (found as Timeline finds it); categories are estimates (`≈`): memory, skill and agent files (plugins' included, read from their install folders) by size / 4, fixed numbers from one `/context` run for system prompt and tools, Messages the rest. Plugin switches and ↑ run `claude plugin enable|disable|update --scope user`; skill switches write `skillOverrides` in the session's `.claude/settings.local.json`, as `/skills` does; MCP is read-only. ↻ Reload sends `ctrl+u` and `/reload-plugins` / `/reload-skills` with `hc`. Design: `docs/superpowers/specs/2026-12-07-context-design.md` |
 | `nr-search` | new (2026-12-09): Ctrl+Shift+F Search tab, `rg --json` over the working copy or `git grep` over every branch, limited through `head` in one `sh -c`; a preview beside the list; Enter opens `nr-preview` (with `ref` for a branch). `mod-info.json` `takes` lets `hm` replace Herdr's `terminal.search` binding and give it back. Design: `docs/superpowers/specs/2026-12-09-search-design.md` |
@@ -99,7 +100,10 @@ installed mods' `mod-info.json`:
   the row is narrow they drop their labels, then go, as Files and Changes do;
   the row's width sums (`panelWidths`, `iconWidths`) add theirs (`nrWidths`);
 - the start of `render`: only the detectors the panels need (`repo`, `git`,
-  `just`), and hiding a panel whose detector says "not here";
+  `just`), and hiding a panel whose detector says "not here". That answer is not
+  final (`ask-again.js`): it is asked again on coming back to the folder, on
+  switching the panel on, and, in a local folder, when `watchFolder` reports the
+  missing file. On a remote machine only the first two apply;
 - `buttons.js`: `PANELS` and `SWITCHES`. `nr-tabs` shares `SWITCHES` as
   `nr.switches`, so `nr-panels` shows exactly the installed switches.
 

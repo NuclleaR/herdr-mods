@@ -2,8 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   githubCi, githubOverview, gitlabOverview, cleanBody, githubThreads, gitlabThreads, unresolved,
-  summary, githubStages, gitlabStages, agentText, threadsText, ago, duration, pickMethod, MERGE_METHODS,
+  summary, githubStages, gitlabStages, agentText, threadsText, ago, duration, pickMethod, MERGE_METHODS, labelChoices,
 } from "./branch-pr.js";
+
+test("labelChoices: the repo's labels not on the MR, matching the filter", () => {
+  const all = [{ name: "Bug" }, { name: "needs-review" }, { name: "ready" }];
+  assert.deepEqual(labelChoices(all, ["bug"], "").map((l) => l.name), ["needs-review", "ready"]);
+  assert.deepEqual(labelChoices(all, [], " REV ").map((l) => l.name), ["needs-review"]);
+});
 
 test("githubOverview: one shape; reviewers from last reviews and pending requests", () => {
   const pr = {
@@ -11,11 +17,11 @@ test("githubOverview: one shape; reviewers from last reviews and pending request
     body: "<!-- x -->Trips", headRefName: "offline-trips", baseRefName: "main",
     statusCheckRollup: [{ status: "COMPLETED", conclusion: "SUCCESS" }],
     latestReviews: [{ author: { login: "priya" }, state: "CHANGES_REQUESTED" }, { author: { login: "noor" }, state: "APPROVED" }],
-    reviewRequests: [{ login: "lee" }],
+    reviewRequests: [{ login: "lee" }], labels: [{ name: "bug", color: "d73a4a" }],
   };
   assert.deepEqual(githubOverview(pr), {
     number: 482, title: "Save trips", url: "u", state: "open", author: "sam", head: "offline-trips", base: "main",
-    body: "Trips", ci: "ok",
+    body: "Trips", ci: "ok", labels: ["bug"],
     reviewers: [{ name: "priya", state: "changes" }, { name: "noor", state: "approved" }, { name: "lee", state: "requested" }],
     merge: null,
   });
@@ -43,7 +49,7 @@ test("gitlabOverview: reviewers approved or requested; an approver who is no rev
     reviewers: [{ username: "anna" }, { username: "bob" }],
   };
   assert.deepEqual(gitlabOverview(mr, { approved_by: [{ user: { username: "bob" } }, { user: { username: "cy" } }] }), {
-    number: 7, title: "Add X", url: "w", state: "open", author: "sam", head: "feat", base: "develop", body: "", ci: "bad",
+    number: 7, title: "Add X", url: "w", state: "open", author: "sam", head: "feat", base: "develop", body: "", ci: "bad", labels: [],
     reviewers: [{ name: "anna", state: "requested" }, { name: "bob", state: "approved" }, { name: "cy", state: "approved" }],
     merge: null,
   });
@@ -118,9 +124,9 @@ test("githubStages: grouped by workflow in order; skipped counts as passed", () 
     { name: "docs", workflowName: "Docs", status: "COMPLETED", conclusion: "SKIPPED" },
   ];
   assert.deepEqual(githubStages(rollup), [
-    { name: "CI", state: "bad", jobs: [{ name: "lint", state: "ok", seconds: 65, url: "d1", run: null }, { name: "test", state: "bad", seconds: null, url: "d3", run: null }] },
-    { name: "Other checks", state: "running", jobs: [{ name: "ci/deploy", state: "running", seconds: null, url: "d2", run: null }] },
-    { name: "Docs", state: "skipped", jobs: [{ name: "docs", state: "skipped", seconds: null, url: null, run: null }] },
+    { name: "CI", state: "bad", jobs: [{ name: "lint", state: "ok", seconds: 65, url: "d1", action: null, run: null }, { name: "test", state: "bad", seconds: null, url: "d3", action: null, run: null }] },
+    { name: "Other checks", state: "running", jobs: [{ name: "ci/deploy", state: "running", seconds: null, url: "d2", action: null, run: null }] },
+    { name: "Docs", state: "skipped", jobs: [{ name: "docs", state: "skipped", seconds: null, url: null, action: null, run: null }] },
   ]);
   assert.deepEqual(githubStages(null), []);
   const unfinished = githubStages([
@@ -146,10 +152,23 @@ test("gitlabStages: by stage in pipeline order (by id); allowed failure is a war
     { id: 1, name: "build", stage: "build", status: "success", duration: 80.4, web_url: "j1" },
   ];
   assert.deepEqual(gitlabStages(jobs), [
-    { name: "build", state: "ok", jobs: [{ name: "build", state: "ok", seconds: 80, url: "j1" }] },
-    { name: "test", state: "warn", jobs: [{ name: "unit", state: "ok", seconds: 30, url: "j2" }, { name: "e2e", state: "warn", seconds: 12, url: "j3" }] },
-    { name: "deploy", state: "other", jobs: [{ name: "deploy", state: "manual", seconds: null, url: "j4" }] },
+    { name: "build", state: "ok", jobs: [{ name: "build", state: "ok", seconds: 80, url: "j1", action: { kind: "retry", id: "1" } }] },
+    { name: "test", state: "warn", jobs: [{ name: "unit", state: "ok", seconds: 30, url: "j2", action: { kind: "retry", id: "2" } }, { name: "e2e", state: "warn", seconds: 12, url: "j3", action: { kind: "retry", id: "3" } }] },
+    { name: "deploy", state: "other", jobs: [{ name: "deploy", state: "manual", seconds: null, url: "j4", action: { kind: "play", id: "4" } }] },
   ]);
+});
+
+test("job actions: GitLab starts, stops and retries; GitHub Actions only reruns a finished job", () => {
+  const gitlab = (status) => gitlabStages([{ id: 42, name: "j", stage: "s", status }])[0].jobs[0].action;
+  for (const s of ["manual", "scheduled"]) assert.deepEqual(gitlab(s), { kind: "play", id: "42" });
+  for (const s of ["created", "pending", "running"]) assert.deepEqual(gitlab(s), { kind: "cancel", id: "42" });
+  for (const s of ["success", "failed", "canceled"]) assert.deepEqual(gitlab(s), { kind: "retry", id: "42" });
+  for (const s of ["skipped", "canceling"]) assert.equal(gitlab(s), null);
+  const github = (check) => githubStages([{ name: "j", detailsUrl: "https://github.com/o/r/actions/runs/7/job/99", ...check }])[0].jobs[0].action;
+  assert.deepEqual(github({ status: "COMPLETED", conclusion: "FAILURE" }), { kind: "retry", id: "99" });
+  assert.equal(github({ status: "IN_PROGRESS" }), null);
+  assert.equal(github({ status: "COMPLETED", conclusion: "SKIPPED" }), null);
+  assert.equal(github({ status: "COMPLETED", conclusion: "FAILURE", detailsUrl: "https://ci.example.com/5" }), null);
 });
 
 test("summary: checks passed/all, approvals/reviewers, unresolved threads", () => {

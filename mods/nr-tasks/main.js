@@ -15,6 +15,7 @@ function stepColors(t) {
   return shades;
 }
 import { SETUP, CHECK } from "./setup.js";
+import { FIND_FEATURE, featureTask, featureStart } from "./speckit.js";
 import { readable } from "./colors.js";
 
 import { KEY, readSetting } from "./settings.js";
@@ -38,6 +39,15 @@ async function hookText() {
     try { hook = (await readTextFile(`${appHome()}/mods/nr-tasks/nr-task.sh`)) ?? ""; } catch { hook = ""; }
   }
   return hook;
+}
+
+async function findFeature(from, on) {
+  if (!from) return null;
+  try {
+    return featureTask((await exec("sh", ["-c", FIND_FEATURE, "sh", from], { on })).stdout);
+  } catch {
+    return undefined;
+  }
 }
 
 async function findTask(t, on) {
@@ -64,13 +74,14 @@ async function load(address, known) {
   const on = machineOf(address);
   const label = t.labels?.["nr.task"] ?? null;
   const todo = t.labels?.["nr.todo"] ?? null;
-  const branch = panes().find((p) => p.terminal === address)?.branch ?? null;
-  let task, hooked;
-  if (stillKnown(known, { address, label, todo, branch })) ({ task, hooked } = known);
-  else {
-    hooked = (await lines("sh", ["-c", CHECK, "sh", await hookText()], { on }))[0] === "yes";
-    task = await findTask(t, on);
-  }
+  const pane = panes().find((p) => p.terminal === address);
+  const branch = pane?.branch ?? null;
+  const kept = stillKnown(known, { address, label, todo, branch });
+  const feature = await findFeature(featureStart(todo, pane?.cwd), on);
+  const hooked = kept ? known.hooked : (await lines("sh", ["-c", CHECK, "sh", await hookText()], { on }))[0] === "yes";
+  let task = kept ? known.task : null;
+  if (feature) task = feature;
+  else if (!kept || (task.by === "speckit" && feature === null)) task = await findTask(t, on);
   const base = { address, label, todo, branch, on, hooked, task };
   if (!task) return { ...base, files: [] };
   const files = [];

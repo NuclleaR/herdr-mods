@@ -57,6 +57,9 @@ no `~/.claude/todos` or `~/.claude/tasks`. The task's file is the agent's list.
 
 ## Which list a terminal shows (decided)
 
+0. **SpecKit's current feature** (the user, 2026-12-23): in a project with
+   `.specify/feature.json`, its `feature_directory`. A `doc/` TODO or a
+   superpowers plan the session wrote last still wins (rule 1).
 1. **The session's transcript**: the last `doc/*/TODO*.md` or
    `specs/*/tasks.md` this session (or one of its subagents) wrote or edited.
 2. **The branch**: the branch starts with a task number (`1234-…`, `PV-1234-…`,

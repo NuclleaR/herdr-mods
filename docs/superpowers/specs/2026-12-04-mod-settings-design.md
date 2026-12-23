@@ -139,7 +139,9 @@ Where the values live:
   Tasks/Timeline `refresh_open`, PRs/Worktrees `refresh` and Just
   `justfile_check` is 0 (labels say "0 = off"); the table above keeps the
   first ranges. Off still refreshes Tasks/Timeline once on opening; the
-  justfile is then looked for once per folder. The two timeouts are not
+  justfile was then looked for once per folder, so one made later never showed;
+  since 2026-12-22 a missing one is looked for again without a timer
+  (`patches/tabs/ask-again.js`, `docs/design.md`). The two timeouts are not
   timers and keep their ranges.
 
 - The Just `run_in` values are Herdr's `terminal.open` places as they are:

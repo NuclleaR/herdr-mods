@@ -1,6 +1,9 @@
 import { checking, focused, panes, setShared, spaces } from "herdr";
+import { askAgain } from "./ask-again.js";
 import { execTool as exec } from "./exec-tool.js";
+import { folderOf } from "./pane-folder.js";
 
+const missingAgain = askAgain("merge-requests", /\/\.git\/config$/);
 const answers = new Map();
 let published;
 
@@ -8,6 +11,8 @@ export function location() {
   const space = spaces().find((s) => s.active), f = focused();
   const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
+  const own = pane?.mod ? folderOf(pane.pane) : null;
+  if (own?.cwd) return { cwd: own.cwd, on: own.on ?? on };
   return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
 }
 
@@ -30,7 +35,8 @@ export function repoSpace(cx) {
   const { cwd, on } = location();
   if (!cwd || checking()) return null;
   const key = JSON.stringify([cwd, on]);
-  if (!answers.has(key)) {
+  const retry = missingAgain(cx, key, { cwd, on }, answers.get(key) === null);
+  if (!answers.has(key) || retry) {
     answers.set(key, undefined);
     cx.spawn(async (cx) => {
       try {

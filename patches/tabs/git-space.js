@@ -1,7 +1,9 @@
 import { checking, setShared } from "herdr";
+import { askAgain } from "./ask-again.js";
 import { execTool as exec } from "./exec-tool.js";
 import { location } from "./repo-space.js";
 
+const missingAgain = askAgain("worktrees", /\/\.git(\/|$)/);
 const answers = new Map();
 let published;
 
@@ -16,7 +18,8 @@ export function gitSpace(cx, repo) {
   const { cwd, on } = location();
   if (!cwd || checking()) return null;
   const key = JSON.stringify([cwd, on]);
-  if (!answers.has(key)) {
+  const retry = missingAgain(cx, key, { cwd, on }, answers.get(key) === null);
+  if (!answers.has(key) || retry) {
     answers.set(key, undefined);
     cx.spawn(async (cx) => {
       try {

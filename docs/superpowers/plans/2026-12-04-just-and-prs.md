@@ -80,3 +80,4 @@ User's calls (2026-12-04):
 - **A thread shows as its first comment** with "+N" replies.
 - **`githubCi` and `GITLAB_CI` moved** from `main.js` into `branch-pr.js`, so both tabs use one copy.
 - **The branch** is `git rev-parse --abbrev-ref HEAD` in the focused terminal's folder, on its machine; a detached HEAD shows "Not on a branch". With several MRs for the branch, the open one wins, else the latest.
+- **Job controls (the user, 2026-12-23: "as in GitLab, start stop retry", icon buttons).** One button per job from its status (`action` in `gitlabStages`/`githubStages`): ▶ manual, scheduled; ■ created to running; ↻ success, failed, canceled; none on skipped. GitLab `POST …/jobs/:id/play|cancel|retry`, one click as in GitLab. GitHub has no per-job start or stop, so only ↻ on a finished Actions job (`POST …/actions/jobs/:id/rerun`). ▶ ■ ↻ are text glyphs: play and stop have no colour emoji in Herdr, and the panel uses the same ones already.

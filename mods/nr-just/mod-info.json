@@ -21,6 +21,6 @@
   },
   "settings": [
     { "key": "run_in", "label": "Run a recipe in", "description": "Where a recipe's terminal opens.", "kind": "choice", "default": "down", "choices": [{ "value": "down", "label": "Split below" }, { "value": "tab", "label": "New tab" }] },
-    { "key": "justfile_check", "label": "Look for a new justfile every (0 = off)", "description": "How often the tab bar checks the focused folder again for a justfile made or removed. Off: once per folder.", "kind": "number", "unit": "s", "default": 60, "min": 0, "max": 600 }
+    { "key": "justfile_check", "label": "Look for a new justfile every (0 = off)", "description": "How often the tab bar checks the focused folder again for a justfile made or removed. Off: no timer; a missing justfile is still found when it appears in a local folder, or when you come back to the folder or switch Just on.", "kind": "number", "unit": "s", "default": 60, "min": 0, "max": 600 }
   ]
 }
