@@ -31,6 +31,9 @@ export const extension = (path) => {
 };
 export const isMarkdown = (path) => MARKDOWN.has(extension(path));
 
+const PICTURE = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"]);
+export const isPicture = (path) => PICTURE.has(extension(path));
+
 export function lineOf(text, offset) {
   let line = 1;
   for (let i = text.indexOf("\n"); i !== -1 && i < offset; i = text.indexOf("\n", i + 1)) line++;

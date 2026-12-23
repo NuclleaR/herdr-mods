@@ -81,6 +81,16 @@ into a team chat.
 - `ref` (from Search's Branches, 2026-12-09): `file` is relative to `cwd`,
   the text comes from `git show <ref>:<file>`, the header names the branch,
   no Edit.
+- Pictures (the user, 2026-12-23; `picture.js`): by extension, `image()` instead
+  of text. It draws only files under `~/.config/herdr-app`, so each is copied to
+  `nr-preview-pictures/`, a remote one with `hc exec … cat` (binary-safe, unlike
+  `exec`'s text), a branch's with `git show`. Herdr keeps a drawn picture in
+  memory, so the copy is deleted 30 s after it is first shown and nothing piles up
+  on the disk (the user; not RAM, macOS has no `$XDG_RUNTIME_DIR`). One left by a
+  Herdr closed within those 30 s goes when the next preview opens. A new name
+  per copy, so a changed picture is not taken from memory; on focus `cksum`
+  decides whether to copy again. Fit is the default,
+  Width scrolls (full-page screenshots). Edit, Copy, Find and → Agent are for text.
 - Pure helpers (lines from offsets, matches, the snippet, trailing
   punctuation) in `text.js` with no Herdr import, tested with `node --test`.
 

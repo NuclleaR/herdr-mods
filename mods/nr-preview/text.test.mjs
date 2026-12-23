@@ -1,8 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  candidates, remotePath, absolute, relative, isMarkdown, lineOf, lineRange, matches, nextMatch, snippet,
+  candidates, remotePath, absolute, relative, isMarkdown, isPicture, lineOf, lineRange, matches, nextMatch, snippet,
 } from "./text.js";
+
+test("isPicture: by extension, any case", () => {
+  for (const path of ["/a/home.png", "x.JPG", "l.svg"]) assert.equal(isPicture(path), true);
+  for (const path of ["/a/png", "x.png.txt", "home.md"]) assert.equal(isPicture(path), false);
+});
 
 test("candidates drop trailing punctuation one mark at a time", () => {
   assert.deepEqual(candidates("a.js"), ["a.js"]);
